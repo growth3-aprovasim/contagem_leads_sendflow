@@ -1,24 +1,16 @@
-# 🚀 Servidor Sendhook para Contagem de Leads (Sendflow -> Supabase)
+# 🎯 LeadTrackr — Painel de Leads ao Vivo (SendFlow → Supabase)
 
-Servidor para receber os webhooks do **Sendhook (Sendflow)** e registrar automaticamente na sua tabela **`leads_grupos`** no **Supabase**.
-
----
-
-## 🎯 Mapeamento Exato para a Tabela `leads_grupos`
-
-Conforme a sua estrutura, o servidor grava apenas os dados solicitados:
-
-| Coluna no Supabase | Tipo | Origem no Sendhook | Descrição / Exemplo |
-| :--- | :--- | :--- | :--- |
-| `nome_campanha` | `text` | `data.campaignName` | Ex: `"Campanha Natal"` |
-| `id_campanha` | `text` | `data.campaignId` | Ex: `"AAAAAAAAAAAAAAAAAAAAAA"` |
-| `nome_grupo` | `text` | `data.groupName` | Ex: `"Grupo de Natal #1"` |
-| `ent_sai` | `text` | Evento | **"Entrou"** se adicionado / **"Saiu"** se removido |
-| `numero_lead` | `text` | `data.number` | Ex: `"5511999990001"` |
-| `timestamp` | `timestamptz`| `data.createdAt` | Data e hora do evento |
-| `id` | `uuid` | *(automático)* | Gerado automaticamente pelo Supabase |
+Servidor Node.js que recebe os webhooks do **Sendhook (SendFlow)**, grava os eventos de entrada/saída de grupos no **Supabase** e serve o painel **LeadTrackr**: telão ao vivo dos lançamentos, contagem por curso/campanha/grupo, comparativo entre lançamentos e filtro de ADMs.
 
 ---
+
+## 🧩 O que tem dentro
+
+- **Webhook** `POST /webhook` — recebe eventos do Sendhook com fila em memória e idempotência (`event_id`).
+- **Painel** `GET /` — dashboard LeadTrackr (telão com campanhas no ar, cursos, comparativo, leads únicos).
+- **API do painel** — `GET /api/dashboard`, `/api/dashboard/campaign`, `/api/dashboard/daily-uniques`, datas de início, capas de curso e filtro de ADMs.
+- **Reconciliação diária** — compara o export oficial do SendFlow com o banco e corrige divergências (agendada via `SYNC_TIME_BR`).
+- **Filtro de ADMs** — detecção sob demanda de números presentes em mais de N grupos; excluídos de todas as contagens.
 
 ## 📁 Estrutura do Projeto
 
@@ -29,59 +21,74 @@ Contagem Leads Sendflow/
 │   ├── config.js                    # Configurações e variáveis do .env
 │   ├── supabase.js                  # Conexão com o Supabase
 │   ├── controllers/
-│   │   └── webhookController.js     # Tratamento das requisições e logs
+│   │   └── webhookController.js     # Webhook + API do painel
 │   ├── middlewares/
 │   │   └── authMiddleware.js        # Validação do token SENDTOK
 │   ├── routes/
-│   │   └── webhookRoutes.js         # Rotas /webhook, /health e /stats
+│   │   └── webhookRoutes.js         # Todas as rotas
 │   └── services/
-│       └── leadsService.js          # Mapeia e grava na tabela leads_grupos
-├── supabase/
-│   └── functions/
-│       └── sendflow-webhook/        # Edge Function alternativa para rodar no Supabase
-├── supabase_schema.sql              # Views opcionais de contagem para o Supabase
-├── test_simulation.js               # Script de teste real
-├── .env                             # Suas credenciais já configuradas
-├── .env.example                     # Exemplo do arquivo de ambiente
-└── package.json                     # Dependências instaladas
+│       ├── leadsService.js          # Gravação normalizada dos eventos
+│       ├── webhookQueue.js          # Fila em memória do webhook
+│       ├── sendflowSyncService.js   # Reconciliação com a API do SendFlow
+│       └── dashboardService.js      # Dados do painel, caches e filtro de ADMs
+├── public/
+│   └── index.html                   # Painel LeadTrackr (frontend)
+├── supabase_schema.sql              # Schema base (tabelas/views iniciais)
+├── supabase_migration_fix.sql       # Migrations: índices, views, RPCs, configs e ADMs
+├── Dockerfile                       # Build de produção (Node 22 alpine)
+├── docker-compose.yml               # Execução local com Docker
+├── .env.example                     # Modelo das variáveis de ambiente
+└── package.json
 ```
 
----
+## ⚙️ Variáveis de ambiente
 
-## ⚡ Como Iniciar o Servidor
+Copie `.env.example` para `.env` e preencha:
 
-No terminal da pasta do projeto:
+| Variável | Obrigatória | Descrição |
+| :--- | :---: | :--- |
+| `PORT` | — | Porta do servidor (padrão `3000`) |
+| `SUPABASE_URL` | ✅ | URL do projeto Supabase |
+| `SUPABASE_KEY` | ✅ | Chave do Supabase (service_role recomendada) |
+| `SUPABASE_TABLE_EVENTS` | — | Tabela de eventos (padrão `leads_grupos_eventos`) |
+| `SENDTOK` | ✅ | Token do Sendhook; requisições de webhook sem ele são rejeitadas |
+| `SENDFLOW_API_KEY` | — | API key do SendFlow (ativa reconciliação diária e lista de campanhas ativas) |
+| `SYNC_TIME_BR` | — | Horário (BRT) da reconciliação diária (padrão `00:00`) |
+| `SYNC_ENABLED` | — | `false` desliga a rotina diária |
+
+> ⚠️ Antes do primeiro uso, rode o `supabase_schema.sql` e depois o `supabase_migration_fix.sql` completo no SQL Editor do Supabase.
+
+## 🚀 Rodando local
 
 ```bash
-npm start
+npm install
+npm start          # ou npm run dev (auto-reload)
 ```
-Ou em modo de desenvolvimento:
+
+Painel em `http://localhost:3000` · Healthcheck em `/health`.
+
+## 🐳 Docker local
+
 ```bash
-npm run dev
+docker compose up -d --build
 ```
 
-Você verá a confirmação no console:
-```text
-====================================================
-🚀 SERVIDOR SENDHOOK - CONTAGEM LEADS SENDFLOW
-====================================================
-📡 Servidor ativo na porta: 3000
-🔗 Webhook URL Local: http://localhost:3000/webhook
-💚 Healthcheck:        http://localhost:3000/health
-📊 Estatísticas:       http://localhost:3000/stats
-----------------------------------------------------
-🗄️  Supabase conectado em: https://bjfapsvlhojiouarbzap.supabase.co
-📋 Tabela configurada:    leads_grupos
-🔒 Proteção SENDTOK ativada: 5C976380...
-====================================================
-```
+## ☁️ Deploy no EasyPanel
 
----
+1. **Suba o repositório para o GitHub** (o `.gitignore` já protege `.env`, `data/` e CSVs de leads).
+2. No EasyPanel: **Create Service → App → Source: GitHub**, selecione o repositório e a branch `main`.
+3. **Build**: escolha **Dockerfile** (ele já está na raiz; nenhuma configuração extra de build é necessária).
+4. **Environment**: cole o conteúdo do seu `.env` (use o `.env.example` como guia — no mínimo `SUPABASE_URL`, `SUPABASE_KEY` e `SENDTOK`).
+5. **Porta**: aponte o proxy do EasyPanel para a porta **3000** do container e ative o domínio/HTTPS.
+6. Deploy. Depois confira `https://seu-dominio/health` — deve responder `status: online`.
+7. No painel do SendFlow, atualize a URL do Sendhook para `https://seu-dominio/webhook`.
 
-## 🧪 Como Testar
+**Opcional:** monte um volume em `/app/data` para persistir o cache em disco entre deploys (é só cache/fallback — o estado real vive no Supabase, então pode pular sem medo).
 
-Com o servidor rodando, abra outro terminal e execute:
+## 🧪 Teste rápido
+
+Com o servidor rodando:
+
 ```bash
 node test_simulation.js
 ```
-O servidor receberá os eventos e gravará diretamente na sua tabela `leads_grupos`.

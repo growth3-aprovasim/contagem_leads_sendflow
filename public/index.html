@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LeadTrackr · Leads ao vivo</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23ffb224'/%3E%3Ccircle cx='12' cy='12' r='6.2' fill='none' stroke='%23050608' stroke-width='2.2'/%3E%3Ccircle cx='12' cy='12' r='2.1' fill='%23050608'/%3E%3Cpath d='M12 2.6 V5.4 M12 18.6 V21.4 M2.6 12 H5.4 M18.6 12 H21.4' stroke='%23050608' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Archivo', 'system-ui', 'sans-serif'],
+            mono: ['IBM Plex Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg: #050608;
+      --panel: #0b0c10;
+      --panel-2: #10121a;
+      --line: rgba(255, 255, 255, 0.07);
+      --line-strong: rgba(255, 255, 255, 0.14);
+      --ink: #f2f1ec;
+      --ink-2: #9aa0ad;
+      --ink-3: #5b616e;
+      --amber: #ffb224;
+      --amber-dim: #b97f12;
+      --live: #ff4b4b;
+      --s1: #338ced;
+      --s2: #e76624;
+      --s3: #00a888;
+      --s4: #d28e05;
+    }
+
+    html { scrollbar-gutter: stable; }
+
+    body {
+      background:
+        radial-gradient(1200px 500px at 50% -10%, rgba(255, 178, 36, 0.05), transparent 60%),
+        var(--bg);
+      color: var(--ink);
+      font-family: 'Archivo', system-ui, sans-serif;
+      font-feature-settings: 'ss01';
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+    }
+    .panel-2 {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+    }
+
+    .display { font-weight: 800; letter-spacing: -0.02em; }
+    .label-xs {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+
+    /* ============ BILLBOARD ============ */
+    .billboard {
+      position: relative;
+      background:
+        linear-gradient(180deg, rgba(255, 178, 36, 0.035), transparent 30%),
+        #070709;
+      border: 1px solid var(--line-strong);
+      overflow: hidden;
+    }
+    .billboard::before {
+      /* scanlines */
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.016) 0px,
+        rgba(255, 255, 255, 0.016) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+    .billboard::after {
+      /* vignette */
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(120% 100% at 50% 0%, transparent 60%, rgba(0, 0, 0, 0.5));
+      pointer-events: none;
+      z-index: 1;
+    }
+    .billboard > * { position: relative; z-index: 2; }
+
+    .corner {
+      position: absolute;
+      width: 14px; height: 14px;
+      border-color: var(--amber-dim);
+      border-style: solid;
+      opacity: 0.8;
+      z-index: 3;
+    }
+    .corner.tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    .corner.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+    .corner.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+    .corner.br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+    .bb-number {
+      font-weight: 900;
+      font-size: clamp(56px, 9vw, 128px);
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      color: var(--amber);
+      text-shadow: 0 0 36px rgba(255, 178, 36, 0.3), 0 0 90px rgba(255, 178, 36, 0.12);
+    }
+
+    .bb-number-sm {
+      font-weight: 900;
+      font-size: clamp(40px, 5.6vw, 76px);
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      color: var(--amber);
+      text-shadow: 0 0 28px rgba(255, 178, 36, 0.28), 0 0 70px rgba(255, 178, 36, 0.1);
+    }
+
+    .bb-col {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.015);
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .bb-col:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.03); }
+    .bb-col.vip { border-color: rgba(255, 178, 36, 0.25); }
+    .bb-col.vip:hover { border-color: rgba(255, 178, 36, 0.45); }
+
+    .cover-wrap {
+      position: relative;
+      height: 120px;
+      overflow: hidden;
+      background:
+        repeating-linear-gradient(135deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 12px),
+        linear-gradient(160deg, color-mix(in srgb, var(--accent, #333) 14%, transparent), transparent 70%);
+      border-bottom: 1px solid var(--line);
+    }
+    .cover-wrap img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transition: transform 0.4s ease;
+    }
+    .course-card:hover .cover-wrap img { transform: scale(1.04); }
+    .cover-wrap::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, transparent 35%, rgba(5, 6, 8, 0.82));
+      pointer-events: none;
+    }
+    .cover-actions {
+      position: absolute; top: 8px; right: 8px; z-index: 2;
+      display: flex; gap: 4px;
+      opacity: 0;
+      transition: opacity 0.18s;
+    }
+    .course-card:hover .cover-actions { opacity: 1; }
+    .cover-btn {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(5, 6, 8, 0.75);
+      border: 1px solid var(--line-strong);
+      color: var(--ink-2);
+      backdrop-filter: blur(4px);
+    }
+    .cover-btn:hover { color: var(--ink); border-color: var(--amber-dim); }
+
+    .bb-title {
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: -0.01em;
+      font-size: clamp(26px, 3.6vw, 48px);
+      line-height: 1.02;
+    }
+
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 999px;
+      background: var(--live);
+      box-shadow: 0 0 10px rgba(255, 75, 75, 0.9);
+      animation: blink 1.2s steps(2, start) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0.25; } }
+
+    .bb-tab {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--line);
+      color: var(--ink-3);
+      background: rgba(255, 255, 255, 0.02);
+      position: relative;
+      overflow: hidden;
+      transition: color 0.2s, border-color 0.2s;
+      white-space: nowrap;
+    }
+    .bb-tab:hover { color: var(--ink-2); border-color: var(--line-strong); }
+    .bb-tab.on {
+      color: #070709;
+      background: var(--amber);
+      border-color: var(--amber);
+      font-weight: 600;
+    }
+    .bb-tab .fill {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.18);
+      width: 0%;
+      transition: width 1s linear;
+      pointer-events: none;
+    }
+
+    /* ============ TICKER ============ */
+    .ticker {
+      border-top: 1px solid var(--line);
+      background: #060607;
+      overflow: hidden;
+      position: relative;
+    }
+    .ticker-track {
+      display: inline-flex;
+      white-space: nowrap;
+      animation: tickerMove var(--ticker-dur, 45s) linear infinite;
+      will-change: transform;
+    }
+    .ticker:hover .ticker-track { animation-play-state: paused; }
+    @keyframes tickerMove { to { transform: translateX(-50%); } }
+    .ticker-item {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber);
+      padding: 9px 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.9em;
+    }
+
+    /* ============ CARDS / UI ============ */
+    .course-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--accent, var(--line-strong));
+      transition: background 0.18s, border-color 0.18s, transform 0.18s;
+    }
+    .course-card:hover {
+      background: var(--panel-2);
+      border-color: var(--line-strong);
+      border-left-color: var(--accent, var(--line-strong));
+      transform: translateY(-2px);
+    }
+
+    .camp-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      transition: background 0.18s, border-color 0.18s;
+    }
+    .camp-card:hover { background: var(--panel-2); border-color: var(--line-strong); }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ink-2);
+      transition: all 0.15s;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.07); color: var(--ink); border-color: var(--line-strong); }
+
+    select.field, input.field {
+      background: var(--panel-2);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      font-size: 12px;
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+    select.field:focus, input.field:focus { outline: 1px solid var(--amber-dim); }
+
+    .meter { background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; }
+    .meter > div { background: var(--amber); height: 100%; border-radius: 999px; }
+
+    .carousel-scroll::-webkit-scrollbar { height: 5px; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); }
+
+    .fade-swap { animation: fadeSwap 0.45s ease; }
+    @keyframes fadeSwap {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: none; }
+    }
+    /* ===== Splash de carregamento ===== */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      transition: opacity .55s ease;
+    }
+    #splash::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px);
+    }
+    #splash.hide { opacity: 0; pointer-events: none; }
+    .splash-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: var(--amber);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: splashGlow 1.6s ease-in-out infinite;
+    }
+    @keyframes splashGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(255,178,36,.35); transform: scale(1); }
+      50% { box-shadow: 0 0 42px rgba(255,178,36,.75); transform: scale(1.04); }
+    }
+    .splash-bar {
+      width: 190px;
+      height: 3px;
+      background: rgba(255,255,255,.08);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .splash-bar > div {
+      width: 40%;
+      height: 100%;
+      background: var(--amber);
+      border-radius: 99px;
+      box-shadow: 0 0 10px rgba(255,178,36,.8);
+      animation: splashSlide 1.15s ease-in-out infinite;
+    }
+    @keyframes splashSlide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(360%); }
+    }
+    .splash-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      animation: splashBlink 1.4s steps(2, start) infinite;
+    }
+    @keyframes splashBlink {
+      0%, 60% { opacity: 1; }
+      61%, 100% { opacity: .35; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-400/30 selection:text-amber-100">
+
+  <!-- ============ SPLASH DE CARREGAMENTO ============ -->
+  <div id="splash">
+    <div class="splash-logo">
+      <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="6.2" stroke="#050608" stroke-width="2.2" />
+        <circle cx="12" cy="12" r="2.1" fill="#050608" />
+        <path d="M12 2.6 V5.4 M12 18.6 V21.4 M2.6 12 H5.4 M18.6 12 H21.4" stroke="#050608" stroke-width="2.2" stroke-linecap="round" />
+      </svg>
+    </div>
+    <div class="text-xl font-black tracking-tight leading-none" style="font-family:'Archivo',sans-serif">Lead<span class="text-[var(--amber)]">Trackr</span></div>
+    <div class="splash-bar"><div></div></div>
+    <div class="splash-label">Carregando dados</div>
+  </div>
+
+  <!-- ============ TOP BAR ============ -->
+  <header class="border-b border-[var(--line)] bg-[#07080b]/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-[1500px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <button onclick="goHome()" title="Voltar ao início" class="flex items-center gap-3 text-left group shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-[var(--amber)] flex items-center justify-center transition group-hover:shadow-[0_0_16px_rgba(255,178,36,.55)] group-hover:-translate-y-px">
+          <!-- Marca: mira de rastreio (crosshair) com lead no centro -->
+          <svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="6.2" stroke="#050608" stroke-width="2.2" />
+            <circle cx="12" cy="12" r="2.1" fill="#050608" />
+            <path d="M12 2.6 V5.4 M12 18.6 V21.4 M2.6 12 H5.4 M18.6 12 H21.4" stroke="#050608" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <div class="text-base font-black tracking-tight leading-none" style="font-family:'Archivo',sans-serif">Lead<span class="text-[var(--amber)]">Trackr</span></div>
+          <div class="label-xs mt-1">Leads ao vivo · SendFlow</div>
+        </div>
+      </button>
+
+      <nav id="topNav" class="hidden lg:flex items-center gap-1 flex-1 justify-center overflow-x-auto"></nav>
+
+      <div class="flex items-center gap-3 sm:gap-4 shrink-0">
+        <div class="hidden sm:block text-right">
+          <div id="liveClock" class="font-mono text-lg font-semibold tnum leading-none">--:--:--</div>
+          <div class="label-xs mt-1">Brasília · UTC−3</div>
+        </div>
+        <div class="hidden md:block text-right border-l border-[var(--line)] pl-4">
+          <div class="flex items-center gap-1.5 justify-end">
+            <span class="w-1.5 h-1.5 rounded-full bg-[var(--s3)]"></span>
+            <span id="countdownText" class="font-mono text-xs text-[var(--ink-2)] tnum">05:00</span>
+          </div>
+          <div id="updatedAtText" class="label-xs mt-1 normal-case tracking-normal">atualizado --:--:--</div>
+        </div>
+        <button onclick="openAdmModal()" title="Filtro de ADMs"
+          class="btn h-9 w-9 rounded-lg flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4 text-[var(--ink-2)]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+          </svg>
+        </button>
+        <button id="refreshBtn" onclick="loadDashboard(true)" title="Sincronizar agora"
+          class="btn h-9 px-3 rounded-lg text-xs font-medium flex items-center gap-2">
+          <svg id="refreshIcon" class="w-3.5 h-3.5 text-[var(--amber)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span class="hidden sm:inline">Sincronizar</span>
+        </button>
+      </div>
+    </div>
+    <!-- Mobile nav -->
+    <div id="topNavMobile" class="lg:hidden flex gap-1 overflow-x-auto px-4 pb-2"></div>
+  </header>
+
+  <div class="max-w-[1500px] mx-auto px-4 sm:px-6 py-6 space-y-8">
+
+    <!-- ============ TELA 1: HOME ============ -->
+    <main id="homeView" class="space-y-10">
+
+      <!-- BILLBOARD -->
+      <section class="billboard rounded-sm">
+        <span class="corner tl"></span><span class="corner tr"></span>
+        <span class="corner bl"></span><span class="corner br"></span>
+
+        <!-- Tabs row -->
+        <div class="flex items-center gap-2 px-4 sm:px-6 pt-4 pb-3 border-b border-[var(--line)]">
+          <span class="inline-flex items-center gap-2 pr-3 mr-1 border-r border-[var(--line)] shrink-0">
+            <span class="live-dot"></span>
+            <span class="font-mono text-[11px] font-semibold tracking-[0.2em] text-[var(--live)]">NO AR</span>
+            <span id="bbCount" class="font-mono text-[11px] text-[var(--ink-3)] tnum"></span>
+          </span>
+          <div id="bbTabs" class="flex gap-1.5 overflow-x-auto carousel-scroll flex-1 pb-0.5"></div>
+          <button id="bbPinBtn" onclick="toggleBillboardPin()" title="Pausar / retomar rotação"
+            class="btn w-7 h-7 rounded-md flex items-center justify-center shrink-0 font-mono text-[11px]">⏸</button>
+        </div>
+
+        <!-- Stage -->
+        <div id="bbStage" class="px-4 sm:px-8 py-7 sm:py-9 min-h-[300px]"></div>
+
+        <!-- Ticker -->
+        <div class="ticker">
+          <div id="tickerTrack" class="ticker-track"></div>
+        </div>
+      </section>
+
+      <!-- CURSOS -->
+      <section class="space-y-4">
+        <div class="flex items-end justify-between gap-3 flex-wrap">
+          <div>
+            <h2 class="display text-xl sm:text-2xl uppercase">Cursos &amp; Lançamentos</h2>
+            <p class="text-xs text-[var(--ink-3)] mt-1">Selecione um curso para comparar lançamentos lado a lado</p>
+          </div>
+          <span id="homeTotalsLine" class="label-xs"></span>
+        </div>
+        <div id="coursesGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </section>
+    </main>
+
+    <!-- ============ TELA 2: CURSO ============ -->
+    <section id="courseView" class="hidden space-y-6 fade-swap">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <button onclick="goHome()" class="label-xs hover:text-[var(--ink-2)] transition mb-2 inline-flex items-center gap-1.5">← Início</button>
+          <h2 id="courseViewTitle" class="display text-2xl sm:text-3xl uppercase">--</h2>
+          <p id="courseViewCount" class="text-xs text-[var(--ink-3)] mt-1">--</p>
+        </div>
+
+        <div class="inline-flex p-1 rounded-lg panel-2 self-start">
+          <button onclick="setCourseType('Normal')" id="typeBtnNormal" class="px-3.5 py-1.5 rounded-md text-xs font-medium transition">Normal</button>
+          <button onclick="setCourseType('VIP')" id="typeBtnVip" class="px-3.5 py-1.5 rounded-md text-xs font-medium transition">VIP</button>
+          <button onclick="setCourseType('ALL')" id="typeBtnAll" class="px-3.5 py-1.5 rounded-md text-xs font-medium transition">Todas</button>
+        </div>
+      </div>
+
+      <!-- Comparativo -->
+      <div class="panel rounded-lg p-5 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wide">Comparativo lado a lado</h3>
+            <p class="text-xs text-[var(--ink-3)] mt-0.5">Lançamentos alinhados por dia de campanha · ajuste a data de início de cada um</p>
+          </div>
+          <select id="compareChartMetric" onchange="renderCompareChart()" class="field">
+            <option value="unicos" selected>Leads Únicos (Fim do Dia)</option>
+            <option value="acumulado">Saldo Acumulado (Eventos)</option>
+            <option value="entradas">Entradas no Dia (Eventos)</option>
+            <option value="saldo_dia">Saldo Líquido no Dia</option>
+          </select>
+        </div>
+
+        <div id="compareSelector" class="flex flex-wrap gap-2"></div>
+
+        <div class="h-72">
+          <canvas id="compareChart"></canvas>
+        </div>
+
+        <!-- Legenda de Fases -->
+        <div class="inline-block rounded-lg border border-[var(--line)] overflow-hidden bg-white/[0.02] text-[11px]">
+          <div class="px-3 py-1.5 label-xs bg-white/[0.03] border-b border-[var(--line)]">Legenda de fases</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--line)]">
+            <div class="flex items-center justify-between gap-3 px-3 py-1.5">
+              <span class="font-medium text-[var(--ink-2)]">PRÉ-QUALI</span>
+              <span class="w-6 h-3 rounded-sm bg-[#0e3d7e] inline-block"></span>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-3 py-1.5">
+              <span class="font-medium text-[var(--ink-2)]">CAPTAÇÃO</span>
+              <span class="w-6 h-3 rounded-sm bg-[#1b64be] inline-block"></span>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-3 py-1.5">
+              <span class="font-medium text-[var(--ink-2)]">AULAS NO AR</span>
+              <span class="w-6 h-3 rounded-sm bg-[#338ced] inline-block"></span>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-3 py-1.5">
+              <span class="font-medium text-[var(--ink-2)]">CARRINHO ABERTO</span>
+              <span class="w-6 h-3 rounded-sm bg-[#84b9f3]/60 inline-block"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-lg border border-[var(--line)]">
+          <table class="w-full text-xs border-collapse tnum">
+            <thead id="compareTableHead"></thead>
+            <tbody id="compareTableBody" class="divide-y divide-white/[0.05]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="courseActiveSection" class="space-y-3">
+        <h3 class="label-xs !text-[var(--amber)]">● Campanhas ativas</h3>
+        <div id="courseActiveGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+
+      <div id="courseHistorySection" class="space-y-3">
+        <h3 class="label-xs">Campanhas anteriores</h3>
+        <div id="courseHistoryGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ============ TELA 3: DETALHE ============ -->
+    <section id="detailView" class="hidden space-y-6 fade-swap">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button onclick="closeDetail()" class="btn px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg>
+          Voltar
+        </button>
+        <div id="detailBadges" class="flex items-center gap-2"></div>
+      </div>
+
+      <div class="panel rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div class="flex items-center gap-4">
+          <img id="detailImg" src="" alt="" class="w-14 h-14 rounded-lg object-cover border border-[var(--line-strong)] hidden" />
+          <div id="detailFallbackIcon" class="w-14 h-14 rounded-lg panel-2 flex items-center justify-center font-mono font-semibold text-xs text-[var(--ink-2)]"></div>
+          <div>
+            <h2 id="detailTitle" class="display text-xl uppercase">--</h2>
+            <div class="flex flex-wrap items-center gap-2.5 mt-1.5 text-xs">
+              <span id="detailStatusDot" class="inline-flex items-center gap-1.5"></span>
+              <span class="px-2.5 py-0.5 rounded-md bg-[var(--amber)]/10 border border-[var(--amber)]/25 text-[var(--amber)] font-mono font-medium tnum" id="detailTotalPill">0 leads</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 tnum">
+          <div class="panel-2 rounded-lg px-4 py-3">
+            <div class="label-xs">Entradas hoje</div>
+            <div id="detEntriesToday" class="text-xl font-extrabold text-[var(--s3)] mt-1">+0</div>
+          </div>
+          <div class="panel-2 rounded-lg px-4 py-3">
+            <div class="label-xs">Saídas hoje</div>
+            <div id="detExitsToday" class="text-xl font-extrabold text-[var(--live)] mt-1">-0</div>
+          </div>
+          <div class="panel-2 rounded-lg px-4 py-3">
+            <div class="label-xs">Saldo hoje</div>
+            <div id="detNetToday" class="text-xl font-extrabold text-[var(--s1)] mt-1">0</div>
+          </div>
+          <div class="panel-2 rounded-lg px-4 py-3">
+            <div class="label-xs">Entradas 7d</div>
+            <div id="detEntries7d" class="text-xl font-extrabold mt-1">+0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel rounded-lg p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wide">Movimentação dia a dia</h3>
+            <p class="text-xs text-[var(--ink-3)]">Eventos diários registrados no Supabase</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="detailMetric" onchange="renderDetailChart()" class="field">
+              <option value="entradas_saidas">Entradas × Saídas</option>
+              <option value="entradas">Somente Entradas</option>
+              <option value="saldo_dia">Saldo Líquido</option>
+            </select>
+            <select id="detailDays" onchange="renderDetailChart()" class="field">
+              <option value="14">14 dias</option>
+              <option value="30" selected>30 dias</option>
+              <option value="60">60 dias</option>
+            </select>
+          </div>
+        </div>
+        <div class="h-72">
+          <canvas id="detailChart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel rounded-lg p-5">
+        <div class="mb-4">
+          <h3 class="text-sm font-bold uppercase tracking-wide">Grupos da campanha</h3>
+          <p id="detailGroupsSubtitle" class="text-xs text-[var(--ink-3)]">Carregando grupos...</p>
+        </div>
+        <div id="detailGroupsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ============ MODAL: FILTRO DE ADMs ============ -->
+  <div id="admModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeAdmModal()"></div>
+    <div class="relative w-full max-w-lg bg-[var(--panel)] border border-[var(--line-strong)] rounded-xl shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--line)]">
+        <div>
+          <div class="text-sm font-extrabold uppercase tracking-wide">Filtro de ADMs</div>
+          <div class="label-xs mt-1 normal-case tracking-normal">Números marcados aqui saem de todas as contagens</div>
+        </div>
+        <button onclick="closeAdmModal()" class="btn w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ink-2)]">✕</button>
+      </div>
+
+      <div class="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
+        <div class="bg-white/[0.03] border border-[var(--line)] rounded-lg p-3.5 space-y-3">
+          <p class="text-xs text-[var(--ink-2)] leading-relaxed">
+            A detecção marca como ADM todo número que já entrou em mais de
+            <span class="font-mono text-[var(--ink)]">N</span> grupos. É uma consulta pesada —
+            rode só de vez em quando (ex.: quando entrar ADM novo na equipe).
+          </p>
+          <div class="flex items-center gap-2">
+            <label class="label-xs shrink-0" for="admMinGroups">mais de</label>
+            <input id="admMinGroups" type="number" min="3" max="500" value="15"
+              class="field w-20 px-2 py-1.5 rounded-md text-sm font-mono tnum text-center" />
+            <label class="label-xs shrink-0" for="admMinGroups">grupos</label>
+            <button id="admDetectBtn" onclick="runDetectAdmins()"
+              class="btn flex-1 h-9 px-3 rounded-lg text-xs font-semibold text-[var(--amber)]">
+              Detectar ADMs agora
+            </button>
+          </div>
+          <div id="admDetectStatus" class="text-xs text-[var(--ink-2)] hidden"></div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="admManualInput" type="text" inputmode="numeric" placeholder="Adicionar número manualmente (ex.: 5511999998888)"
+            class="field flex-1 px-3 py-2 rounded-md text-xs font-mono" />
+          <button onclick="addAdmManual()" class="btn h-9 px-3 rounded-lg text-xs font-medium shrink-0">+ Marcar</button>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="label-xs">Números excluídos das contagens</span>
+            <span id="admCount" class="font-mono text-xs text-[var(--ink-2)] tnum">—</span>
+          </div>
+          <div id="admList" class="space-y-1.5">
+            <div class="text-xs text-[var(--ink-3)] py-3 text-center">Carregando…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="coverFileInput" accept="image/*" class="hidden" />
+
+  <script>
+    const COURSES = [
+      { key: 'PI', title: 'INSS', tag: 'PI', desc: 'Projeto INSS e Grupos VIP', accent: '#338ced' },
+      { key: 'PES', title: 'TJSP', tag: 'PES', desc: 'Projeto TJ-SP e Pós-Edital', accent: '#9887ef' },
+      { key: 'PBC', title: 'Bancário', tag: 'PBC / PBB', desc: 'Bancário e Banco do Brasil', accent: '#00a888' },
+      { key: 'BLACK', title: 'Black / Vitalícia', tag: 'BV', desc: 'Black Vitalícia e Pós-Edital', accent: '#ffb224' },
+      { key: 'OUTROS', title: 'Outros Cursos', tag: 'OUTROS', desc: 'Base Forte, Livros e demais', accent: '#9aa0ad' }
+    ];
+
+    // Paleta categórica validada (adjacente, modo escuro, superfície #0b0c10)
+    const COMPARE_COLORS = [
+      { hex: '#338ced', headerBg: 'background:rgba(51,140,237,.14);color:#9ec7f5;border-color:rgba(51,140,237,.4)' },
+      { hex: '#e76624', headerBg: 'background:rgba(231,102,36,.14);color:#f3a87e;border-color:rgba(231,102,36,.4)' },
+      { hex: '#00a888', headerBg: 'background:rgba(0,168,136,.14);color:#6fd3bf;border-color:rgba(0,168,136,.4)' },
+      { hex: '#d28e05', headerBg: 'background:rgba(210,142,5,.14);color:#e8bd6a;border-color:rgba(210,142,5,.4)' }
+    ];
+
+    const CHART_FONT = { family: 'Archivo', size: 11 };
+    const CHART_TICK_COLOR = '#9aa0ad';
+    const CHART_GRID_COLOR = 'rgba(255,255,255,0.05)';
+
+    let rawData = null;
+    let selectedCourseKey = null;
+    let courseTypeFilter = 'Normal';
+    let compareSelectedNames = [];
+    let selectedCampaign = null;
+    let expandedCards = new Set();
+    let detailChartInstance = null;
+    let compareChartInstance = null;
+    let countdownSec = 300;
+    let customStartDates = {};
+    let courseCovers = {};
+    let coverTargetKey = null;
+
+    const fmt = (n) => Number(n || 0).toLocaleString('pt-BR');
+    const courseOf = (key) => COURSES.find((x) => x.key === key) || COURSES[COURSES.length - 1];
+
+    /* ============ ORDENAÇÃO POR DATA DO LANÇAMENTO ============ */
+    // Extrai mês/ano do código do lançamento: "PI-JAN-27" → 202701, "PBB-ABR-26" → 202604,
+    // "BV-26" → 202600, "Base Forte 2026" → 202600. Quanto maior, mais recente.
+    const LAUNCH_MONTHS = { JAN: 1, FEV: 2, MAR: 3, ABR: 4, MAI: 5, JUN: 6, JUL: 7, AGO: 8, SET: 9, OUT: 10, NOV: 11, DEZ: 12 };
+
+    function launchDateKey(c) {
+      const src = `${c.launchCode || ''} ${c.name || ''}`.toUpperCase();
+
+      const withMonth = src.match(/\b(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[-\/. ]?(\d{4}|\d{2})\b/);
+      if (withMonth) {
+        let year = Number(withMonth[2]);
+        if (year < 100) year += 2000;
+        return year * 100 + LAUNCH_MONTHS[withMonth[1]];
+      }
+
+      const fullYear = src.match(/\b(20\d{2})\b/);
+      if (fullYear) return Number(fullYear[1]) * 100;
+
+      const shortYear = src.match(/-(\d{2})(?!\d)/);
+      if (shortYear) return (2000 + Number(shortYear[1])) * 100;
+
+      return 0;
+    }
+
+    function campaignLastDay(c) {
+      return c.daily?.[c.daily.length - 1]?.dia || '';
+    }
+
+    // Mais recente primeiro; empate decidido pela última movimentação registrada
+    function sortCampaignsByLaunchDate(list) {
+      return list.sort((a, b) => {
+        const diff = launchDateKey(b) - launchDateKey(a);
+        if (diff !== 0) return diff;
+        return campaignLastDay(b).localeCompare(campaignLastDay(a));
+      });
+    }
+
+    /* ============ RELÓGIO ============ */
+    function tickClock() {
+      const now = new Date();
+      const brt = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit'
+      }).format(now);
+      document.getElementById('liveClock').textContent = brt;
+    }
+    setInterval(tickClock, 1000);
+    tickClock();
+
+    /* ============ BILLBOARD ============ */
+    const BB_INTERVAL = 8; // segundos por lançamento
+    let bbIdx = 0;
+    let bbSec = 0;
+    let bbPinned = false;
+    let bbHover = false;
+
+    function getActiveCampaigns() {
+      if (!rawData) return [];
+      return rawData.campaigns.filter((c) => c.activeInSendflow);
+    }
+
+    // Agrupa campanhas ativas por lançamento: Normal + VIP no mesmo slide
+    function getBillboardSlides() {
+      const actives = getActiveCampaigns();
+      const slides = [];
+      const byCode = new Map();
+      for (const c of actives) {
+        const code = c.launchCode || c.name;
+        const slot = c.type === 'VIP' ? 'vip' : 'normal';
+        const existing = byCode.get(code);
+        if (existing && !existing[slot]) {
+          existing[slot] = c;
+        } else {
+          const slide = { code, normal: null, vip: null };
+          slide[slot] = c;
+          if (!byCode.has(code)) byCode.set(code, slide);
+          slides.push(slide);
+        }
+      }
+      return slides;
+    }
+
+    function toggleBillboardPin() {
+      bbPinned = !bbPinned;
+      document.getElementById('bbPinBtn').textContent = bbPinned ? '▶' : '⏸';
+      document.getElementById('bbPinBtn').classList.toggle('!text-[var(--amber)]', bbPinned);
+      if (!bbPinned) bbSec = 0;
+      renderBillboardTabs();
+    }
+
+    function selectBillboard(idx) {
+      bbIdx = idx;
+      bbSec = 0;
+      renderBillboardTabs();
+      renderBillboardStage();
+    }
+
+    setInterval(() => {
+      const slides = getBillboardSlides();
+      if (slides.length === 0 || selectedCourseKey || selectedCampaign) return;
+      if (bbPinned || bbHover || slides.length < 2) {
+        updateBillboardProgress(slides);
+        return;
+      }
+      bbSec++;
+      if (bbSec >= BB_INTERVAL) {
+        bbSec = 0;
+        bbIdx = (bbIdx + 1) % slides.length;
+        renderBillboardTabs();
+        renderBillboardStage();
+      } else {
+        updateBillboardProgress(slides);
+      }
+    }, 1000);
+
+    function updateBillboardProgress(slides) {
+      const fill = document.querySelector('#bbTabs .bb-tab.on .fill');
+      if (fill) {
+        const pct = (bbPinned || bbHover || slides.length < 2) ? 0 : Math.min(100, ((bbSec + 1) / BB_INTERVAL) * 100);
+        fill.style.width = pct + '%';
+      }
+    }
+
+    function renderBillboardTabs() {
+      const slides = getBillboardSlides();
+      const tabs = document.getElementById('bbTabs');
+      document.getElementById('bbCount').textContent = slides.length ? `${slides.length}` : '';
+
+      if (slides.length === 0) {
+        tabs.innerHTML = '<span class="label-xs py-1.5">nenhum lançamento ativo</span>';
+        return;
+      }
+      if (bbIdx >= slides.length) bbIdx = 0;
+
+      tabs.innerHTML = slides.map((s, i) => {
+        const vipOnly = s.vip && !s.normal;
+        return `
+          <button onclick="selectBillboard(${i})" class="bb-tab px-3 py-1.5 rounded-sm ${i === bbIdx ? 'on' : ''}">
+            <span class="fill"></span>
+            <span class="relative">${s.code}${vipOnly ? ' · VIP' : ''}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function sparklineSvg(campaign) {
+      const rows = (campaign.daily || []).slice(-14);
+      if (rows.length < 2) return '<div class="label-xs py-6">sem histórico suficiente</div>';
+      const vals = rows.map((d) => d.entradas);
+      const max = Math.max(...vals, 1);
+      const W = 260, H = 56;
+      const step = W / (vals.length - 1);
+      const pts = vals.map((v, i) => `${(i * step).toFixed(1)},${(H - 4 - (v / max) * (H - 10)).toFixed(1)}`);
+      const areaPts = `0,${H} ${pts.join(' ')} ${W},${H}`;
+      const lastIdx = vals.length - 1;
+      const [lx, ly] = pts[lastIdx].split(',');
+      return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-14" preserveAspectRatio="none" aria-hidden="true">
+          <polygon points="${areaPts}" fill="rgba(255,178,36,0.09)"/>
+          <polyline points="${pts.join(' ')}" fill="none" stroke="#ffb224" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="${lx}" cy="${ly}" r="3" fill="#ffb224"/>
+        </svg>
+      `;
+    }
+
+    function animateCount(el, target, durMs = 700) {
+      const start = performance.now();
+      const from = 0;
+      function frame(now) {
+        const t = Math.min(1, (now - start) / durMs);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = fmt(Math.round(from + (target - from) * eased));
+        if (t < 1) requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function bbColumn(c, variant, numId) {
+      const limit = c.groupLimit || 900;
+      const curCount = c.currentGroupCount || 0;
+      const pct = Math.min(100, Math.round((curCount / limit) * 100));
+      const net = c.todayNet || 0;
+      const isVip = variant === 'vip';
+
+      const headChip = isVip
+        ? '<span class="font-mono text-[11px] tracking-[0.18em] px-2.5 py-1 bg-[var(--amber)] text-black font-bold">GRUPO VIP</span>'
+        : '<span class="font-mono text-[11px] tracking-[0.18em] px-2.5 py-1 border border-[var(--line-strong)] text-[var(--ink-2)]">GRUPO NORMAL</span>';
+
+      return `
+        <div class="bb-col ${isVip ? 'vip' : ''} rounded-md p-4 sm:p-5 cursor-pointer flex flex-col gap-4 min-w-0"
+          onclick='openDetail(${JSON.stringify(c.name)})'>
+          <div class="flex items-center justify-between gap-3">
+            ${headChip}
+            <span class="font-mono text-[11px] text-[var(--ink-3)] truncate" title="${c.displayName}">${c.displayName}</span>
+          </div>
+
+          <div>
+            <div class="bb-number-sm tnum" id="${numId}">0</div>
+            <div class="label-xs mt-1.5">leads na base</div>
+          </div>
+
+          <div class="flex items-center gap-5 sm:gap-7 tnum">
+            <div>
+              <div class="label-xs">Hoje</div>
+              <div class="text-lg font-extrabold text-[var(--s3)] mt-0.5">+${fmt(c.todayEntries)}</div>
+            </div>
+            <div>
+              <div class="label-xs">Saídas</div>
+              <div class="text-lg font-extrabold text-[var(--live)] mt-0.5">−${fmt(c.todayExits)}</div>
+            </div>
+            <div>
+              <div class="label-xs">Saldo</div>
+              <div class="text-lg font-extrabold mt-0.5 ${net >= 0 ? 'text-[var(--ink)]' : 'text-[var(--live)]'}">${net >= 0 ? '+' : ''}${fmt(net)}</div>
+            </div>
+            <div class="hidden sm:block">
+              <div class="label-xs">7 dias</div>
+              <div class="text-lg font-extrabold text-[var(--ink-2)] mt-0.5">+${fmt(c.entries7d)}</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] font-mono">
+              <span class="text-[var(--ink-2)] truncate">${c.currentGroup || 'Sem grupo atual'}</span>
+              <span class="text-[var(--ink)] tnum shrink-0 ml-3">${fmt(curCount)} / ${fmt(limit)}</span>
+            </div>
+            <div class="meter h-1.5 w-full"><div style="width:${pct}%"></div></div>
+          </div>
+
+          <div>
+            ${sparklineSvg(c)}
+            <div class="label-xs mt-1">entradas · últimos 14 dias</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBillboardStage() {
+      const stage = document.getElementById('bbStage');
+      const slides = getBillboardSlides();
+
+      if (slides.length === 0) {
+        stage.innerHTML = `
+          <div class="flex flex-col items-center justify-center text-center py-14 gap-3">
+            <div class="label-xs">standby</div>
+            <div class="bb-title text-[var(--ink-3)]">Sem lançamentos no ar</div>
+            <p class="text-xs text-[var(--ink-3)] max-w-sm">Quando uma campanha for ativada no SendFlow ela entra automaticamente no telão.</p>
+          </div>`;
+        return;
+      }
+
+      if (bbIdx >= slides.length) bbIdx = 0;
+      const slide = slides[bbIdx];
+      const ref = slide.normal || slide.vip;
+      const course = courseOf(ref.courseKey);
+      const both = Boolean(slide.normal && slide.vip);
+
+      const cols = [];
+      if (slide.normal) cols.push(bbColumn(slide.normal, 'normal', 'bbNum-n'));
+      if (slide.vip) cols.push(bbColumn(slide.vip, 'vip', 'bbNum-v'));
+
+      stage.innerHTML = `
+        <div class="fade-swap space-y-5">
+          <div class="flex items-end justify-between gap-4 flex-wrap">
+            <div class="min-w-0 space-y-3">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="font-mono text-[11px] tracking-[0.15em] px-2 py-0.5 border" style="color:${course.accent};border-color:${course.accent}66">${course.title.toUpperCase()}</span>
+                <span class="font-mono text-[11px] tracking-[0.15em] px-2 py-0.5 border border-[var(--line-strong)] text-[var(--ink-2)]">${slide.code}</span>
+              </div>
+              <h2 class="bb-title" title="${ref.displayName}">${ref.displayName}</h2>
+            </div>
+            <span class="label-xs pb-1 hidden sm:block">clique em um grupo para abrir o raio-x →</span>
+          </div>
+
+          <div class="grid ${both ? 'md:grid-cols-2' : 'md:grid-cols-1 max-w-3xl'} gap-4">
+            ${cols.join('')}
+          </div>
+        </div>
+      `;
+
+      if (slide.normal) {
+        const el = document.getElementById('bbNum-n');
+        if (el) animateCount(el, slide.normal.activeLeads || 0);
+      }
+      if (slide.vip) {
+        const el = document.getElementById('bbNum-v');
+        if (el) animateCount(el, slide.vip.activeLeads || 0);
+      }
+      updateBillboardProgress(slides);
+    }
+
+    function renderTicker() {
+      const track = document.getElementById('tickerTrack');
+      const actives = getActiveCampaigns();
+      if (actives.length === 0) {
+        track.innerHTML = '<span class="ticker-item px-8">··· aguardando lançamentos ···</span>';
+        track.style.setProperty('--ticker-dur', '30s');
+        return;
+      }
+      const seg = actives.map((c) => {
+        const net = c.todayNet || 0;
+        const arrow = net >= 0 ? '▲' : '▼';
+        return `<span class="ticker-item">
+          <span class="text-[var(--ink-2)]">◆</span>
+          <span class="font-semibold">${(c.launchCode || c.displayName)}</span>
+          <span>${fmt(c.activeLeads)} LEADS</span>
+          <span class="${net >= 0 ? '' : '!text-[var(--live)]'}">${arrow} ${net >= 0 ? '+' : ''}${fmt(net)} HOJE</span>
+        </span>`;
+      }).join('<span class="ticker-item px-5 !text-[var(--ink-3)]">///</span>');
+
+      const half = `<span class="inline-flex items-center gap-10 px-5">${seg}</span>`;
+      track.innerHTML = half + half;
+      track.style.setProperty('--ticker-dur', Math.max(28, actives.length * 14) + 's');
+    }
+
+    (function initBillboardHover() {
+      const bb = document.getElementById('bbStage');
+      bb.addEventListener('mouseenter', () => { bbHover = true; });
+      bb.addEventListener('mouseleave', () => { bbHover = false; });
+    })();
+
+    /* ============ CAPAS DOS CURSOS ============ */
+    function pickCover(courseKey, ev) {
+      ev.stopPropagation();
+      coverTargetKey = courseKey;
+      const input = document.getElementById('coverFileInput');
+      input.value = '';
+      input.click();
+    }
+
+    async function removeCover(courseKey, ev) {
+      ev.stopPropagation();
+      await saveCover(courseKey, null);
+    }
+
+    async function saveCover(courseKey, image) {
+      try {
+        const res = await fetch('/api/dashboard/course-cover', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ courseKey, image })
+        });
+        const json = await res.json();
+        if (json.success) {
+          courseCovers = json.courseCovers || {};
+          renderApp();
+        } else {
+          alert('Erro ao salvar capa: ' + (json.error || 'desconhecido'));
+        }
+      } catch (err) {
+        alert('Erro ao salvar capa: ' + err.message);
+      }
+    }
+
+    function compressImage(file, maxW = 1000, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const objUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(objUrl);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = (e) => { URL.revokeObjectURL(objUrl); reject(e); };
+        img.src = objUrl;
+      });
+    }
+
+    document.getElementById('coverFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !coverTargetKey) return;
+      try {
+        const dataUrl = await compressImage(file);
+        await saveCover(coverTargetKey, dataUrl);
+      } catch {
+        alert('Não foi possível processar essa imagem.');
+      }
+    });
+
+    /* ============ NAVEGAÇÃO / DATAS ============ */
+    async function setCampaignStartDate(campaignName, dateStr) {
+      if (dateStr) customStartDates[campaignName] = dateStr;
+      else delete customStartDates[campaignName];
+      renderCourseComparison();
+      try {
+        const res = await fetch('/api/dashboard/start-date', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ campaignName, startDate: dateStr || null })
+        });
+        const json = await res.json();
+        if (json.success && json.startDates) customStartDates = json.startDates;
+      } catch (err) {
+        console.warn('Erro ao salvar data compartilhada:', err);
+      }
+    }
+
+    function goHome() {
+      selectedCourseKey = null;
+      selectedCampaign = null;
+      renderApp();
+    }
+
+    function openCourse(courseKey) {
+      selectedCourseKey = courseKey;
+      selectedCampaign = null;
+      courseTypeFilter = 'Normal';
+      autoPickCompareCampaigns();
+      renderApp();
+    }
+
+    function setCourseType(type) {
+      courseTypeFilter = type;
+      autoPickCompareCampaigns();
+      renderApp();
+    }
+
+    function getCourseCampaigns() {
+      if (!rawData || !selectedCourseKey) return [];
+      return rawData.campaigns.filter((c) => {
+        if (c.courseKey !== selectedCourseKey) return false;
+        if (courseTypeFilter !== 'ALL' && c.type !== courseTypeFilter) return false;
+        return true;
+      });
+    }
+
+    function autoPickCompareCampaigns() {
+      const list = getCourseCampaigns();
+      if (list.length === 0 && courseTypeFilter !== 'ALL') courseTypeFilter = 'ALL';
+      const effective = getCourseCampaigns();
+      const sorted = [...effective].sort((a, b) => {
+        if (a.activeInSendflow !== b.activeInSendflow) return a.activeInSendflow ? -1 : 1;
+        const diff = launchDateKey(b) - launchDateKey(a);
+        if (diff !== 0) return diff;
+        return campaignLastDay(b).localeCompare(campaignLastDay(a));
+      });
+      compareSelectedNames = sorted.slice(0, 3).map((c) => c.name);
+    }
+
+    function toggleCompareCampaign(name) {
+      if (compareSelectedNames.includes(name)) {
+        if (compareSelectedNames.length === 1) return;
+        compareSelectedNames = compareSelectedNames.filter((n) => n !== name);
+      } else {
+        if (compareSelectedNames.length >= 4) compareSelectedNames.shift();
+        compareSelectedNames.push(name);
+      }
+      renderCourseComparison();
+    }
+
+    function toggleCardGroups(name, event) {
+      event.stopPropagation();
+      if (expandedCards.has(name)) expandedCards.delete(name);
+      else expandedCards.add(name);
+      renderApp();
+    }
+
+    /* ============ NAV SUPERIOR ============ */
+    function renderTopNav() {
+      const itemHtml = COURSES.map((course) => {
+        const count = rawData ? rawData.campaigns.filter((c) => c.courseKey === course.key).length : 0;
+        const active = selectedCourseKey === course.key;
+        return `
+          <button onclick="openCourse('${course.key}')"
+            class="px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-2 shrink-0 whitespace-nowrap
+              ${active ? 'bg-white/[0.09] text-white' : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-white/[0.04]'}">
+            <span class="w-1.5 h-1.5 rounded-full" style="background:${course.accent}"></span>
+            ${course.title}
+            <span class="font-mono text-[10px] opacity-60 tnum">${count}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('topNav').innerHTML = itemHtml;
+      document.getElementById('topNavMobile').innerHTML = itemHtml;
+    }
+
+    /* ============ CARDS DE CAMPANHA ============ */
+    function renderCampaignCard(c) {
+      const limit = c.groupLimit || 900;
+      const curCount = c.currentGroupCount || 0;
+      const pct = Math.min(100, Math.round((curCount / limit) * 100));
+      const isExpanded = expandedCards.has(c.name);
+      const hasGroups = Array.isArray(c.groups) && c.groups.length > 0;
+      const course = courseOf(c.courseKey);
+
+      const statusHtml = c.activeInSendflow
+        ? '<span class="inline-flex items-center gap-1.5 text-[11px] font-medium" style="color:#ffb224"><span class="live-dot" style="background:#ffb224;box-shadow:0 0 8px rgba(255,178,36,.8)"></span>No ar</span>'
+        : '<span class="inline-flex items-center gap-1.5 text-[var(--ink-3)] text-[11px] font-medium"><span class="w-1.5 h-1.5 rounded-full bg-[var(--ink-3)]"></span>Encerrada</span>';
+
+      const avatarHtml = c.image
+        ? `<img src="${c.image}" alt="" class="w-10 h-10 rounded-md object-cover border border-[var(--line-strong)] shrink-0" />`
+        : `<div class="w-10 h-10 rounded-md panel-2 flex items-center justify-center text-[10px] font-mono font-semibold shrink-0" style="color:${course.accent}">${c.courseKey}</div>`;
+
+      const expandedHtml = isExpanded
+        ? `<div class="mt-2 pt-2.5 border-t border-[var(--line)] space-y-1.5 max-h-48 overflow-y-auto pr-1" onclick="event.stopPropagation()">
+            ${hasGroups
+              ? c.groups.slice(0, 15).map((g) => {
+                  const gPct = Math.min(100, Math.round((g.total_leads_ativos / limit) * 100));
+                  return `
+                    <div class="flex items-center justify-between text-[11px] gap-2 bg-white/[0.025] px-2.5 py-1.5 rounded-md">
+                      <span class="text-[var(--ink-2)] truncate">${g.nome_grupo}</span>
+                      <div class="flex items-center gap-2 shrink-0 tnum">
+                        <div class="meter w-14 h-1"><div style="width:${gPct}%"></div></div>
+                        <span class="font-mono text-[var(--ink)] w-16 text-right">${fmt(g.total_leads_ativos)}/${limit}</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('') + (c.groups.length > 15 ? `<div class="text-[10px] text-center text-[var(--ink-3)] pt-1">+ ${c.groups.length - 15} grupos — clique para abrir</div>` : '')
+              : '<div class="text-[11px] text-[var(--ink-3)] text-center py-2">Clique no card para carregar os grupos</div>'}
+          </div>`
+        : '';
+
+      return `
+        <div onclick='openDetail(${JSON.stringify(c.name)})'
+          class="camp-card rounded-lg cursor-pointer flex flex-col justify-between p-4 gap-3">
+          <div class="flex items-start justify-between gap-2.5">
+            <div class="flex items-center gap-3 min-w-0">
+              ${avatarHtml}
+              <div class="min-w-0">
+                <div class="text-sm font-bold truncate" title="${c.displayName}">${c.displayName}</div>
+                <div class="flex flex-wrap items-center gap-2 mt-1">
+                  ${statusHtml}
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-[var(--amber)]/10 border border-[var(--amber)]/20 text-[var(--amber)] tnum">
+                    ${fmt(c.activeLeads)} leads
+                  </span>
+                </div>
+              </div>
+            </div>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${c.type === 'VIP' ? 'bg-[var(--amber)]/10 text-[var(--amber)] border-[var(--amber)]/30' : 'bg-white/[0.04] text-[var(--ink-3)] border-[var(--line)]'}">
+              ${c.type}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1 items-end">
+            <div class="min-w-0">
+              <div class="label-xs">${c.activeInSendflow ? 'Grupo atual' : 'Hoje'}</div>
+              <div class="text-xs font-medium text-[var(--ink-2)] truncate mt-1 tnum">
+                ${c.activeInSendflow
+                  ? (c.currentGroup || 'Sem grupo')
+                  : `<span class="text-[var(--s3)]">+${fmt(c.todayEntries)}</span> / <span class="text-[var(--live)]">-${fmt(c.todayExits)}</span>`}
+              </div>
+            </div>
+
+            <div>
+              <div class="label-xs">${c.activeInSendflow ? 'Lotação' : 'Últimos 7d'}</div>
+              <div class="text-xs font-mono font-semibold mt-1 tnum">
+                ${c.activeInSendflow ? `${fmt(curCount)}/${limit}` : `+${fmt(c.entries7d)}`}
+              </div>
+              ${c.activeInSendflow
+                ? `<div class="meter w-full h-1 mt-1.5"><div style="width:${pct}%"></div></div>`
+                : ''}
+            </div>
+          </div>
+
+          ${expandedHtml}
+
+          <div class="flex items-center justify-between text-[11px] pt-2 border-t border-[var(--line)]">
+            <button onclick='toggleCardGroups(${JSON.stringify(c.name)}, event)'
+              class="text-[var(--ink-3)] hover:text-[var(--ink)] transition font-medium">
+              ${hasGroups ? `Grupos (${c.groupsCount}) ${isExpanded ? '▴' : '▾'}` : 'Detalhes'}
+            </button>
+            <span class="text-[var(--ink-3)] flex items-center gap-1">
+              ${c.todayEntries > 0 ? `<span class="text-[var(--s3)] font-mono mr-1">+${fmt(c.todayEntries)}</span>` : ''}
+              Abrir →
+            </span>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============ HOME ============ */
+    function renderHomeView() {
+      if (!rawData) return;
+      renderBillboardTabs();
+      renderBillboardStage();
+      renderTicker();
+
+      const total = rawData.campaigns.reduce((a, c) => a + (c.activeLeads || 0), 0);
+      const actives = getActiveCampaigns().length;
+      document.getElementById('homeTotalsLine').textContent =
+        `${rawData.campaigns.length} campanhas · ${actives} no ar · ${fmt(total)} leads na base`;
+
+      const coursesGrid = document.getElementById('coursesGrid');
+      coursesGrid.innerHTML = COURSES.map((course) => {
+        const items = rawData.campaigns.filter((c) => c.courseKey === course.key);
+        const activeCount = items.filter((c) => c.activeInSendflow).length;
+        const pastCount = items.length - activeCount;
+        const leads = items.reduce((a, c) => a + (c.activeLeads || 0), 0);
+        const cover = courseCovers[course.key];
+
+        return `
+          <div onclick="openCourse('${course.key}')" style="--accent:${course.accent}"
+            class="course-card rounded-lg overflow-hidden text-left flex flex-col cursor-pointer group">
+            <div class="cover-wrap">
+              ${cover ? `<img src="${cover}" alt="Capa ${course.title}" loading="lazy" />` : ''}
+              <span class="absolute top-2 left-2 z-[2] font-mono text-[11px] font-semibold px-2 py-0.5 border bg-black/55 backdrop-blur-sm"
+                style="color:${course.accent};border-color:${course.accent}55">${course.tag}</span>
+              <div class="cover-actions">
+                <button class="cover-btn" onclick="pickCover('${course.key}', event)" title="${cover ? 'Trocar a imagem de capa' : 'Adicionar imagem de capa'}">${cover ? 'trocar capa' : '+ capa'}</button>
+                ${cover ? `<button class="cover-btn" onclick="removeCover('${course.key}', event)" title="Remover capa">×</button>` : ''}
+              </div>
+              <div class="absolute bottom-2.5 left-3.5 right-3.5 z-[1] flex items-end justify-between gap-3">
+                <div class="display text-lg uppercase leading-tight group-hover:text-[var(--amber)] transition">${course.title}</div>
+                <span class="font-mono text-xs text-[var(--ink-2)] tnum shrink-0">${items.length} camp.</span>
+              </div>
+            </div>
+
+            <div class="p-4 flex flex-col gap-3 flex-1 justify-between">
+              <div class="text-xs text-[var(--ink-3)]">${course.desc}</div>
+              <div class="flex items-center justify-between pt-3 border-t border-[var(--line)] text-xs">
+                <span class="text-[var(--ink-3)] tnum">
+                  ${activeCount > 0 ? `<span class="font-semibold" style="color:${course.accent}">${activeCount} no ar</span> · ` : ''}
+                  ${pastCount} anterior(es) · <span class="font-mono">${fmt(leads)}</span>
+                </span>
+                <span class="text-[var(--ink-2)] group-hover:translate-x-0.5 transition">Comparar →</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ============ SÉRIES / COMPARATIVO ============ */
+    function getCampaignEffectiveStartDate(campaign) {
+      return customStartDates[campaign.name] || (campaign.daily && campaign.daily[0]?.dia) || '';
+    }
+
+    function buildDailySeriesWithCumulative(campaign) {
+      const daily = campaign.daily || [];
+      if (daily.length === 0 && !customStartDates[campaign.name]) return [];
+
+      const startStr = getCampaignEffectiveStartDate(campaign);
+      if (!startStr) return [];
+
+      const lastDbStr = daily.length > 0 ? daily[daily.length - 1].dia : startStr;
+      const endStr = campaign.activeInSendflow && rawData?.todayBr && rawData.todayBr > lastDbStr
+        ? rawData.todayBr
+        : lastDbStr;
+
+      if (startStr > endStr) return [];
+
+      const byDate = new Map(daily.map((d) => [d.dia, d]));
+      const uniquesRows = Array.isArray(campaign.dailyUniques) ? campaign.dailyUniques : null;
+      const rows = [];
+      let acc = 0;
+
+      let uIdx = 0;
+      let lastUnique = uniquesRows ? 0 : null;
+      if (uniquesRows) {
+        while (uIdx < uniquesRows.length && uniquesRows[uIdx].dia < startStr) {
+          lastUnique = uniquesRows[uIdx].leads_unicos;
+          uIdx++;
+        }
+      }
+
+      let cur = new Date(`${startStr}T12:00:00Z`);
+      const end = new Date(`${endStr}T12:00:00Z`);
+      let safety = 0;
+
+      while (cur <= end && safety < 180) {
+        safety++;
+        const iso = cur.toISOString().slice(0, 10);
+        const found = byDate.get(iso);
+        const entradas = found ? found.entradas : 0;
+        const saidas = found ? found.saidas : 0;
+        const saldo_dia = found ? found.saldo_dia : 0;
+        acc += saldo_dia;
+
+        if (uniquesRows) {
+          while (uIdx < uniquesRows.length && uniquesRows[uIdx].dia <= iso) {
+            lastUnique = uniquesRows[uIdx].leads_unicos;
+            uIdx++;
+          }
+        }
+
+        const [, m, day] = iso.split('-');
+        rows.push({
+          dayNum: rows.length + 1,
+          isoDate: iso,
+          dateBr: `${day}/${m}`,
+          entradas,
+          saidas,
+          saldo_dia,
+          acumulado: acc,
+          unicos: lastUnique
+        });
+
+        cur.setUTCDate(cur.getUTCDate() + 1);
+      }
+
+      return rows;
+    }
+
+    const uniquesInflight = new Set();
+    async function ensureDailyUniquesLoaded(campaignsList) {
+      for (const c of campaignsList) {
+        if (c.dailyUniquesLoaded || uniquesInflight.has(c.name)) continue;
+        uniquesInflight.add(c.name);
+        c.dailyUniquesError = false;
+        if (selectedCourseKey) renderCourseComparisonTableOnly();
+        try {
+          const res = await fetch(`/api/dashboard/daily-uniques?name=${encodeURIComponent(c.name)}`);
+          const json = await res.json();
+          if (json.success) {
+            c.dailyUniques = json.rows || [];
+            c.dailyUniquesNeedsSql = Boolean(json.needsMigration);
+            c.dailyUniquesLoaded = !json.needsMigration;
+          } else {
+            c.dailyUniquesError = true;
+          }
+        } catch (err) {
+          c.dailyUniquesError = true;
+        } finally {
+          uniquesInflight.delete(c.name);
+          if (selectedCourseKey) {
+            renderCompareChart();
+            renderCourseComparisonTableOnly();
+          }
+        }
+      }
+    }
+
+    function getSelectedCompareCampaigns() {
+      const all = getCourseCampaigns();
+      return compareSelectedNames.map((n) => all.find((c) => c.name === n)).filter(Boolean);
+    }
+
+    function renderCompareChart() {
+      const selected = getSelectedCompareCampaigns();
+      const metric = document.getElementById('compareChartMetric').value;
+      const seriesList = selected.map((c) => ({ c, rows: buildDailySeriesWithCumulative(c) }));
+      const maxDays = Math.max(0, ...seriesList.map((s) => s.rows.length));
+      const labels = Array.from({ length: maxDays }, (_, i) => `Dia ${i + 1}`);
+
+      const datasets = seriesList.map((s, idx) => {
+        const color = COMPARE_COLORS[idx % COMPARE_COLORS.length].hex;
+        return {
+          label: `[${s.c.launchCode}] ${s.c.displayName}`,
+          data: labels.map((_, i) => (s.rows[i] ? s.rows[i][metric] : null)),
+          borderColor: color,
+          backgroundColor: color + '18',
+          borderWidth: 2,
+          pointRadius: 2,
+          pointHoverRadius: 5,
+          tension: 0.25,
+          spanGaps: false
+        };
+      });
+
+      const ctx = document.getElementById('compareChart').getContext('2d');
+      if (compareChartInstance) compareChartInstance.destroy();
+      compareChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { labels: { color: CHART_TICK_COLOR, boxWidth: 10, font: CHART_FONT } } },
+          scales: {
+            x: { ticks: { color: CHART_TICK_COLOR, font: CHART_FONT }, grid: { color: CHART_GRID_COLOR } },
+            y: { ticks: { color: CHART_TICK_COLOR, font: CHART_FONT }, grid: { color: CHART_GRID_COLOR } }
+          }
+        }
+      });
+    }
+
+    function renderCourseComparison() {
+      const available = getCourseCampaigns();
+      const selected = getSelectedCompareCampaigns();
+
+      const selector = document.getElementById('compareSelector');
+      selector.innerHTML = available.map((c) => {
+        const idx = compareSelectedNames.indexOf(c.name);
+        const isSel = idx !== -1;
+        const style = isSel ? COMPARE_COLORS[idx % COMPARE_COLORS.length].headerBg : '';
+
+        return `
+          <button onclick='toggleCompareCampaign(${JSON.stringify(c.name)})'
+            style="${style}"
+            class="px-3 py-1.5 rounded-md text-xs font-medium border transition flex items-center gap-1.5 tnum
+              ${isSel ? '' : 'bg-white/[0.02] text-[var(--ink-3)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--ink-2)]'}">
+            <span>${isSel ? '✓' : '+'}</span>
+            <span>${c.displayName}</span>
+            <span class="opacity-70 font-mono text-[11px]">${fmt(c.activeLeads)}</span>
+          </button>
+        `;
+      }).join('');
+
+      renderCompareChart();
+      renderCourseComparisonTableOnly();
+      ensureDailyUniquesLoaded(selected);
+    }
+
+    function renderCourseComparisonTableOnly() {
+      const selected = getSelectedCompareCampaigns();
+      const thead = document.getElementById('compareTableHead');
+      const tbody = document.getElementById('compareTableBody');
+
+      if (selected.length === 0) {
+        thead.innerHTML = '';
+        tbody.innerHTML = '<tr><td class="p-6 text-center text-[var(--ink-3)]">Selecione ao menos uma campanha acima.</td></tr>';
+        return;
+      }
+
+      const seriesList = selected.map((c) => ({ c, rows: buildDailySeriesWithCumulative(c) }));
+      const maxDays = Math.max(0, ...seriesList.map((s) => s.rows.length));
+
+      const topHeaderCells = seriesList.map((s, idx) => {
+        const colStyle = COMPARE_COLORS[idx % COMPARE_COLORS.length].headerBg;
+        const startVal = getCampaignEffectiveStartDate(s.c);
+        const isCustom = Boolean(customStartDates[s.c.name]);
+        return `
+          <th colspan="5" class="px-3 py-2.5 text-center border-l border-white/[0.07]" style="${colStyle}">
+            <div class="font-semibold text-xs">${s.c.displayName}</div>
+            <div class="text-[11px] opacity-85 font-normal mt-0.5 tnum">Ativos atuais: <strong>${fmt(s.c.activeLeads)}</strong></div>
+            <div class="mt-2 flex items-center justify-center gap-1.5">
+              <label class="text-[10px] opacity-75">Início:</label>
+              <input type="date" value="${startVal}"
+                onchange='setCampaignStartDate(${JSON.stringify(s.c.name)}, this.value)'
+                class="bg-black/40 border border-white/15 rounded px-1.5 py-0.5 text-[11px] text-white font-mono focus:outline-none" />
+              ${isCustom
+                ? `<button onclick='setCampaignStartDate(${JSON.stringify(s.c.name)}, "")' title="Voltar para primeira data do banco" class="text-[11px] px-1.5 py-0.5 rounded bg-black/40 hover:bg-black/60 border border-white/15">↺</button>`
+                : ''}
+            </div>
+          </th>
+        `;
+      }).join('');
+
+      const subHeaderCells = seriesList.map((s) => {
+        const isSpinning = uniquesInflight.has(s.c.name);
+        const miniLoader = isSpinning
+          ? '<svg class="w-3 h-3 inline ml-1 animate-spin text-[var(--amber)]" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>'
+          : '';
+        return `
+          <th class="px-2 py-2 text-center text-[var(--ink-3)] font-medium border-l border-white/[0.07]">Data</th>
+          <th class="px-2 py-2 text-right text-[var(--s3)] font-medium">Entradas</th>
+          <th class="px-2 py-2 text-right text-[var(--live)] font-medium">Saídas</th>
+          <th class="px-2 py-2 text-right text-[var(--s1)] font-medium">Acum.</th>
+          <th class="px-2.5 py-2 text-right text-[var(--amber)] font-semibold whitespace-nowrap">Únicos${miniLoader}</th>
+        `;
+      }).join('');
+
+      thead.innerHTML = `
+        <tr class="bg-[#0e1016]">
+          <th rowspan="2" class="px-3 py-2 text-center text-[var(--ink-2)] font-semibold bg-[#0e1016] sticky left-0 z-10 border-r border-white/[0.07]">DIA</th>
+          ${topHeaderCells}
+        </tr>
+        <tr class="bg-[#12141c] border-b border-white/[0.07]">
+          ${subHeaderCells}
+        </tr>
+      `;
+
+      function getDayPhase(dayNum) {
+        if (dayNum <= 14) return { label: 'PRÉ-QUALI', dayCell: 'bg-[#0e3d7e] text-blue-100', rowBg: 'bg-[#0e3d7e]/10' };
+        if (dayNum <= 28) return { label: 'CAPTAÇÃO', dayCell: 'bg-[#1b64be] text-white', rowBg: 'bg-[#1b64be]/10' };
+        if (dayNum <= 32 || dayNum === 36) return { label: 'AULAS NO AR', dayCell: 'bg-[#338ced] text-white font-semibold', rowBg: 'bg-[#338ced]/15' };
+        return { label: 'CARRINHO ABERTO', dayCell: 'bg-[#84b9f3]/25 text-sky-100', rowBg: 'bg-[#84b9f3]/5' };
+      }
+
+      let rowsHtml = '';
+      for (let i = 0; i < maxDays; i++) {
+        const dayNum = i + 1;
+        const phase = getDayPhase(dayNum);
+        const cells = seriesList.map((s) => {
+          const r = s.rows[i];
+          if (!r) {
+            return `
+              <td class="px-2 py-2 text-center text-zinc-700 border-l border-white/[0.06]">-</td>
+              <td class="px-2 py-2 text-right text-zinc-700">-</td>
+              <td class="px-2 py-2 text-right text-zinc-700">-</td>
+              <td class="px-2 py-2 text-right text-zinc-700">-</td>
+              <td class="px-2.5 py-2 text-right text-zinc-700">-</td>
+            `;
+          }
+          let unicosCell;
+          if (s.c.dailyUniquesNeedsSql) {
+            unicosCell = '<span class="text-[10px] text-[var(--ink-3)]">SQL</span>';
+          } else if (s.c.dailyUniquesError) {
+            unicosCell = '<span class="text-[10px] text-[var(--live)]">Erro</span>';
+          } else if (uniquesInflight.has(s.c.name) || r.unicos === null || r.unicos === undefined) {
+            unicosCell = '<svg class="w-3 h-3 inline animate-spin text-[var(--amber)]/80" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>';
+          } else {
+            unicosCell = fmt(r.unicos);
+          }
+
+          return `
+            <td class="px-2 py-2 text-center text-[var(--ink-2)] font-mono border-l border-white/[0.06] whitespace-nowrap">${r.dateBr}</td>
+            <td class="px-2 py-2 text-right text-[var(--s3)] font-mono">+${fmt(r.entradas)}</td>
+            <td class="px-2 py-2 text-right text-[var(--live)] font-mono">-${fmt(r.saidas)}</td>
+            <td class="px-2 py-2 text-right text-[var(--ink-2)] font-mono">${fmt(r.acumulado)}</td>
+            <td class="px-2.5 py-2 text-right text-[var(--amber)] font-mono font-semibold">${unicosCell}</td>
+          `;
+        }).join('');
+
+        rowsHtml += `
+          <tr class="${phase.rowBg} hover:bg-white/[0.04] transition">
+            <td class="px-3 py-1.5 text-center sticky left-0 z-10 border-r border-white/[0.07] whitespace-nowrap ${phase.dayCell}">
+              <div class="font-semibold">Dia ${dayNum}</div>
+              <div class="text-[9px] opacity-80 font-normal leading-tight">${phase.label}</div>
+            </td>
+            ${cells}
+          </tr>
+        `;
+      }
+      tbody.innerHTML = rowsHtml;
+    }
+
+    function renderCourseView() {
+      if (!rawData || !selectedCourseKey) return;
+      const course = COURSES.find((x) => x.key === selectedCourseKey);
+      const list = getCourseCampaigns();
+      const activeList = list.filter((c) => c.activeInSendflow);
+      const historyList = list.filter((c) => !c.activeInSendflow);
+
+      document.getElementById('courseViewTitle').textContent = `${course.title} (${course.tag})`;
+      document.getElementById('courseViewCount').textContent = `${list.length} campanha(s) encontrada(s)`;
+
+      const setBtnStyle = (id, active) => {
+        document.getElementById(id).className = active
+          ? 'px-3.5 py-1.5 rounded-md text-xs font-medium transition bg-[var(--amber)] text-black'
+          : 'px-3.5 py-1.5 rounded-md text-xs font-medium transition text-[var(--ink-3)] hover:text-[var(--ink-2)]';
+      };
+      setBtnStyle('typeBtnNormal', courseTypeFilter === 'Normal');
+      setBtnStyle('typeBtnVip', courseTypeFilter === 'VIP');
+      setBtnStyle('typeBtnAll', courseTypeFilter === 'ALL');
+
+      renderCourseComparison();
+
+      const activeSec = document.getElementById('courseActiveSection');
+      const activeGrid = document.getElementById('courseActiveGrid');
+      if (activeList.length > 0) {
+        activeSec.classList.remove('hidden');
+        activeGrid.innerHTML = activeList.map((c) => renderCampaignCard(c)).join('');
+      } else {
+        activeSec.classList.add('hidden');
+      }
+
+      const histSec = document.getElementById('courseHistorySection');
+      const histGrid = document.getElementById('courseHistoryGrid');
+      if (historyList.length > 0) {
+        histSec.classList.remove('hidden');
+        histGrid.innerHTML = historyList.map((c) => renderCampaignCard(c)).join('');
+      } else {
+        histSec.classList.add('hidden');
+      }
+    }
+
+    /* ============ DETALHE ============ */
+    async function openDetail(campaignName) {
+      if (!rawData) return;
+      const c = rawData.campaigns.find((x) => x.name === campaignName);
+      if (!c) return;
+
+      selectedCampaign = c;
+      renderApp();
+
+      document.getElementById('detailTitle').textContent = c.displayName;
+      document.getElementById('detailTotalPill').textContent = `${fmt(c.activeLeads)} leads únicos`;
+      document.getElementById('detEntriesToday').textContent = `+${fmt(c.todayEntries)}`;
+      document.getElementById('detExitsToday').textContent = `-${fmt(c.todayExits)}`;
+      document.getElementById('detNetToday').textContent = `${c.todayNet >= 0 ? '+' : ''}${fmt(c.todayNet)}`;
+      document.getElementById('detEntries7d').textContent = `+${fmt(c.entries7d)}`;
+
+      const img = document.getElementById('detailImg');
+      const fallback = document.getElementById('detailFallbackIcon');
+      if (c.image) {
+        img.src = c.image;
+        img.classList.remove('hidden');
+        fallback.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        fallback.classList.remove('hidden');
+        fallback.textContent = c.courseKey;
+      }
+
+      document.getElementById('detailStatusDot').innerHTML = c.activeInSendflow
+        ? '<span class="live-dot"></span> <span class="text-[var(--amber)]">No ar no SendFlow</span>'
+        : '<span class="w-1.5 h-1.5 rounded-full bg-[var(--ink-3)] inline-block"></span> <span class="text-[var(--ink-3)]">Campanha encerrada</span>';
+
+      document.getElementById('detailBadges').innerHTML = `
+        <span class="text-[11px] font-mono px-2.5 py-1 rounded-md bg-white/[0.04] border border-[var(--line)] text-[var(--ink-2)]">${c.courseLabel}</span>
+        <span class="text-[11px] font-mono px-2.5 py-1 rounded-md bg-white/[0.04] border border-[var(--line)] text-[var(--ink-2)]">${c.launchCode}</span>
+        <span class="text-[11px] font-mono px-2.5 py-1 rounded-md border ${c.type === 'VIP' ? 'bg-[var(--amber)]/10 text-[var(--amber)] border-[var(--amber)]/30' : 'bg-white/[0.04] text-[var(--ink-2)] border-[var(--line)]'}">${c.type}</span>
+      `;
+
+      renderDetailChart();
+
+      const grid = document.getElementById('detailGroupsGrid');
+      const sub = document.getElementById('detailGroupsSubtitle');
+      if (Array.isArray(c.groups) && c.groups.length > 0) {
+        renderGroupsGrid(c.groups, c.groupLimit || 900);
+      } else {
+        sub.textContent = 'Consultando grupos no Supabase...';
+        grid.innerHTML = '<div class="col-span-full text-xs text-[var(--ink-3)] py-4">Carregando lista de grupos...</div>';
+        try {
+          const res = await fetch(`/api/dashboard/campaign?name=${encodeURIComponent(c.name)}`);
+          const detail = await res.json();
+          if (detail.success) {
+            c.groups = detail.groups || [];
+            renderGroupsGrid(c.groups, c.groupLimit || 900);
+          } else {
+            sub.textContent = `Erro: ${detail.error}`;
+          }
+        } catch (err) {
+          sub.textContent = `Erro ao carregar grupos: ${err.message}`;
+        }
+      }
+    }
+
+    function renderGroupsGrid(groups, limit) {
+      const grid = document.getElementById('detailGroupsGrid');
+      const sub = document.getElementById('detailGroupsSubtitle');
+      const sum = groups.reduce((a, g) => a + g.total_leads_ativos, 0);
+      sub.textContent = `${groups.length} grupo(s) ativos · soma nos grupos: ${fmt(sum)}`;
+
+      if (groups.length === 0) {
+        grid.innerHTML = '<div class="col-span-full text-xs text-[var(--ink-3)] py-4">Nenhum grupo com leads ativos encontrado.</div>';
+        return;
+      }
+
+      grid.innerHTML = groups.map((g) => {
+        const pct = Math.min(100, Math.round((g.total_leads_ativos / limit) * 100));
+        return `
+          <div class="panel-2 rounded-lg p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-[var(--ink-2)] truncate" title="${g.nome_grupo}">${g.nome_grupo}</span>
+              <span class="text-xs font-mono font-semibold text-[var(--amber)] shrink-0 tnum">${fmt(g.total_leads_ativos)}/${limit}</span>
+            </div>
+            <div class="meter w-full h-1 mt-2"><div style="width:${pct}%"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDetailChart() {
+      if (!selectedCampaign) return;
+      const daysLimit = Number(document.getElementById('detailDays').value || 30);
+      const metric = document.getElementById('detailMetric').value;
+      const slice = (selectedCampaign.daily || []).slice(-daysLimit);
+      const labels = slice.map((d) => {
+        const [, m, day] = d.dia.split('-');
+        return `${day}/${m}`;
+      });
+
+      const datasets = [];
+      if (metric === 'entradas_saidas') {
+        datasets.push({
+          label: 'Entradas',
+          data: slice.map((d) => d.entradas),
+          borderColor: '#00a888',
+          backgroundColor: 'rgba(0, 168, 136, 0.12)',
+          fill: true,
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0.3
+        });
+        datasets.push({
+          label: 'Saídas',
+          data: slice.map((d) => d.saidas),
+          borderColor: '#e76624',
+          backgroundColor: 'rgba(231, 102, 36, 0.1)',
+          fill: true,
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0.3
+        });
+      } else {
+        datasets.push({
+          label: metric === 'entradas' ? 'Entradas por dia' : 'Saldo líquido por dia',
+          data: slice.map((d) => d[metric]),
+          borderColor: '#338ced',
+          backgroundColor: 'rgba(51, 140, 237, 0.12)',
+          fill: true,
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0.3
+        });
+      }
+
+      const ctx = document.getElementById('detailChart').getContext('2d');
+      if (detailChartInstance) detailChartInstance.destroy();
+      detailChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { labels: { color: CHART_TICK_COLOR, boxWidth: 10, font: CHART_FONT } } },
+          scales: {
+            x: { ticks: { color: CHART_TICK_COLOR, font: CHART_FONT }, grid: { color: CHART_GRID_COLOR } },
+            y: { ticks: { color: CHART_TICK_COLOR, font: CHART_FONT }, grid: { color: CHART_GRID_COLOR } }
+          }
+        }
+      });
+    }
+
+    function closeDetail() {
+      selectedCampaign = null;
+      renderApp();
+    }
+
+    /* ============ APP ============ */
+    function renderApp() {
+      renderTopNav();
+
+      const home = document.getElementById('homeView');
+      const course = document.getElementById('courseView');
+      const detail = document.getElementById('detailView');
+
+      home.classList.add('hidden');
+      course.classList.add('hidden');
+      detail.classList.add('hidden');
+
+      if (selectedCampaign) {
+        detail.classList.remove('hidden');
+      } else if (selectedCourseKey) {
+        course.classList.remove('hidden');
+        renderCourseView();
+      } else {
+        home.classList.remove('hidden');
+        renderHomeView();
+      }
+    }
+
+    /* ============ FILTRO DE ADMs ============ */
+    function openAdmModal() {
+      document.getElementById('admModal').classList.remove('hidden');
+      loadAdmins();
+    }
+
+    function closeAdmModal() {
+      document.getElementById('admModal').classList.add('hidden');
+    }
+
+    function admStatus(msg, isError = false) {
+      const el = document.getElementById('admDetectStatus');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      el.style.color = isError ? '#ff6b6b' : '';
+    }
+
+    function renderAdmList(admins, needsMigration) {
+      const list = document.getElementById('admList');
+      document.getElementById('admCount').textContent = `${admins.length}`;
+
+      if (needsMigration) {
+        list.innerHTML = '<div class="text-xs py-3 text-center" style="color:#ffb224">Rode o item 8 do supabase_migration_fix.sql no Supabase para ativar o filtro.</div>';
+        return;
+      }
+      if (admins.length === 0) {
+        list.innerHTML = '<div class="text-xs text-[var(--ink-3)] py-3 text-center">Nenhum número marcado como ADM ainda.</div>';
+        return;
+      }
+
+      list.innerHTML = admins.map((a) => `
+        <div class="flex items-center justify-between gap-2 bg-white/[0.025] border border-[var(--line)] px-3 py-2 rounded-md">
+          <div class="min-w-0">
+            <div class="font-mono text-xs text-[var(--ink)] tnum">${a.numero}</div>
+            <div class="label-xs mt-0.5 normal-case tracking-normal">
+              ${a.origem === 'manual' ? 'adicionado manualmente' : `detectado em ${a.grupos} grupos`}
+            </div>
+          </div>
+          <button onclick="removeAdm('${a.numero}')" title="Não é ADM — voltar a contar como lead"
+            class="btn h-7 px-2.5 rounded-md text-[11px] text-[var(--ink-2)] shrink-0">remover</button>
+        </div>
+      `).join('');
+    }
+
+    async function loadAdmins() {
+      try {
+        const res = await fetch('/api/dashboard/admins');
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Erro ao listar ADMs');
+        renderAdmList(data.admins || [], data.needsMigration);
+      } catch (err) {
+        document.getElementById('admList').innerHTML =
+          `<div class="text-xs py-3 text-center" style="color:#ff6b6b">Erro: ${err.message}</div>`;
+      }
+    }
+
+    async function runDetectAdmins() {
+      const btn = document.getElementById('admDetectBtn');
+      const minGroups = Number(document.getElementById('admMinGroups').value) || 15;
+      if (!confirm(`Detectar ADMs agora? Todo número que já entrou em mais de ${minGroups} grupos será excluído das contagens. Esta consulta é pesada — use com moderação.`)) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Detectando…';
+      admStatus('Rodando detecção no banco, pode levar até 2 minutos…');
+      try {
+        const res = await fetch('/api/dashboard/admins/detect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ minGroups })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Erro na detecção');
+        if (data.needsMigration) {
+          admStatus(data.message || 'Rode o item 8 da migration no Supabase.', true);
+        } else {
+          admStatus(`Pronto: ${data.detected.length} número(s) detectado(s) nesta rodada · ${data.admins.length} excluído(s) no total. As contagens foram recalculadas.`);
+          renderAdmList(data.admins, false);
+          loadDashboard(true);
+        }
+      } catch (err) {
+        admStatus(`Erro: ${err.message}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Detectar ADMs agora';
+      }
+    }
+
+    async function addAdmManual() {
+      const input = document.getElementById('admManualInput');
+      const numero = input.value.replace(/\D/g, '');
+      if (!numero) { alert('Digite um número válido (só dígitos, com DDI).'); return; }
+      try {
+        const res = await fetch('/api/dashboard/admins/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ numero })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Erro ao adicionar');
+        input.value = '';
+        renderAdmList(data.admins || [], data.needsMigration);
+        loadDashboard(true);
+      } catch (err) {
+        alert(`Erro ao marcar ADM: ${err.message}`);
+      }
+    }
+
+    async function removeAdm(numero) {
+      if (!confirm(`Remover ${numero} da lista de ADMs? Ele volta a contar como lead.`)) return;
+      try {
+        const res = await fetch('/api/dashboard/admins/remove', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ numero })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Erro ao remover');
+        renderAdmList(data.admins || [], data.needsMigration);
+        loadDashboard(true);
+      } catch (err) {
+        alert(`Erro ao remover ADM: ${err.message}`);
+      }
+    }
+
+    /* ============ SPLASH ============ */
+    const splashShownAt = Date.now();
+    let splashHidden = false;
+    function hideSplash() {
+      if (splashHidden) return;
+      splashHidden = true;
+      // Garante pelo menos 600ms de splash para não "piscar" em cargas rápidas
+      const wait = Math.max(0, 600 - (Date.now() - splashShownAt));
+      setTimeout(() => {
+        const el = document.getElementById('splash');
+        if (!el) return;
+        el.classList.add('hide');
+        setTimeout(() => el.remove(), 650);
+      }, wait);
+    }
+
+    async function loadDashboard(force = false) {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('animate-spin');
+      try {
+        const res = await fetch(`/api/dashboard${force ? '?refresh=true' : ''}`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Erro ao carregar');
+        rawData = data;
+        if (Array.isArray(rawData.campaigns)) {
+          for (const c of rawData.campaigns) {
+            if (Array.isArray(c.dailyUniques)) c.dailyUniquesLoaded = true;
+          }
+          // Ordena tudo pela data do lançamento (mais recente primeiro):
+          // telão, abas, ticker, listas de campanhas e comparativo herdam esta ordem.
+          sortCampaignsByLaunchDate(rawData.campaigns);
+        }
+        if (data.startDates && typeof data.startDates === 'object') {
+          customStartDates = data.startDates;
+        }
+        if (data.courseCovers && typeof data.courseCovers === 'object') {
+          courseCovers = data.courseCovers;
+        }
+        countdownSec = Number(data.nextRefreshInSec || 300);
+        document.getElementById('updatedAtText').textContent = `atualizado ${data.updatedAtBr ? data.updatedAtBr.slice(11) : '--:--:--'}`;
+
+        if (selectedCampaign) {
+          const updated = rawData.campaigns.find((x) => x.name === selectedCampaign.name);
+          if (updated) selectedCampaign = updated;
+        }
+        renderApp();
+      } catch (err) {
+        document.getElementById('updatedAtText').textContent = `erro: ${err.message}`;
+      } finally {
+        icon.classList.remove('animate-spin');
+        hideSplash();
+      }
+    }
+
+    setInterval(() => {
+      countdownSec--;
+      if (countdownSec <= 0) {
+        loadDashboard(false);
+        return;
+      }
+      const m = String(Math.floor(countdownSec / 60)).padStart(2, '0');
+      const s = String(countdownSec % 60).padStart(2, '0');
+      document.getElementById('countdownText').textContent = `${m}:${s}`;
+    }, 1000);
+
+    loadDashboard(false);
+  </script>
+</body>
+</html>

@@ -1,17 +1,20 @@
-version: '3.8'
-
 services:
-  sendflow-webhook:
+  leadtrackr:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: contagem-leads-sendflow
+    container_name: leadtrackr
     restart: unless-stopped
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
       - PORT=3000
-      - SUPABASE_URL=${SUPABASE_URL}
-      - SUPABASE_KEY=${SUPABASE_KEY}
-      - SUPABASE_TABLE=${SUPABASE_TABLE:-leads_grupos}
-      - SENDTOK=${SENDTOK}
+      - TZ=America/Sao_Paulo
+    volumes:
+      # Persiste o cache em disco entre restarts (opcional — é só cache/fallback)
+      - leadtrackr_data:/app/data
+
+volumes:
+  leadtrackr_data:

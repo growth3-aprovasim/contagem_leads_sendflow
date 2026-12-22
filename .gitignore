@@ -5,6 +5,15 @@ node_modules/
 .env
 .env*.local
 
+# Cache em disco gerado em tempo de execução
+data/
+
+# Exportações e planilhas com dados de leads (nunca subir para o Git)
+*.csv
+
+# Scripts de rascunho
+scratch_check.js
+
 # Logs
 *.log
 npm-debug.log*

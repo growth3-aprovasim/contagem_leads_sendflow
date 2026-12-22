@@ -70,7 +70,9 @@ export async function fetchActiveReleases({ forceRefresh = false } = {}) {
     .map((r) => ({
       id: String(r.id),
       name: String(r.name),
-      accountIds: Array.isArray(r.accountIds) ? r.accountIds : []
+      accountIds: Array.isArray(r.accountIds) ? r.accountIds : [],
+      groupLimit: Number(r.group?.limit) || 900,
+      image: r.group?.image || null
     }));
 
   releasesCache = { fetchedAt: now, items: active };
