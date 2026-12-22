@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="pt-BR" class="dark">
 <head>
+  <script>
+    // Aplica o tema salvo antes da 1ª pintura, para não piscar o tema errado ao carregar
+    (function () {
+      try {
+        if (localStorage.getItem('ltTheme') === 'light') {
+          document.documentElement.classList.add('light');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LeadTrackr · Leads ao vivo</title>
@@ -28,8 +38,6 @@
       --bg: #050608;
       --panel: #0b0c10;
       --panel-2: #10121a;
-      --line: rgba(255, 255, 255, 0.07);
-      --line-strong: rgba(255, 255, 255, 0.14);
       --ink: #f2f1ec;
       --ink-2: #9aa0ad;
       --ink-3: #5b616e;
@@ -40,6 +48,26 @@
       --s2: #e76624;
       --s3: #00a888;
       --s4: #d28e05;
+      --amber-text: var(--amber);
+      --header-bg: rgba(7, 8, 11, 0.9);
+      --line: color-mix(in srgb, var(--ink) 9%, transparent);
+      --line-strong: color-mix(in srgb, var(--ink) 17%, transparent);
+    }
+
+    html.light {
+      --bg: #f7f7f5;
+      --panel: #ffffff;
+      --panel-2: #eef0f2;
+      --ink: #15171c;
+      --ink-2: #585e6a;
+      --ink-3: #6b7180;
+      --amber-text: #875200;
+      --header-bg: rgba(247, 247, 245, 0.82);
+    }
+
+    html.light body {
+      /* Fundo branco limpo: remove o halo âmbar radial pensado para o modo escuro */
+      background: var(--bg);
     }
 
     html { scrollbar-gutter: stable; }
@@ -80,6 +108,36 @@
         #070709;
       border: 1px solid var(--line-strong);
       overflow: hidden;
+    }
+    /* No tema claro o telão vira um cartão claro normal: textura de scanline e vinheta escura
+       só funcionam visualmente sobre um fundo escuro, então somem; números/abas/ticker ganham
+       tons compatíveis com fundo claro. */
+    html.light .billboard {
+      background: linear-gradient(180deg, rgba(255, 178, 36, 0.05), transparent 40%), var(--panel);
+    }
+    html.light .billboard::before,
+    html.light .billboard::after {
+      display: none;
+    }
+    html.light .bb-number,
+    html.light .bb-number-sm {
+      color: var(--amber-text);
+      text-shadow: none;
+    }
+    html.light .bb-col {
+      background: color-mix(in srgb, var(--ink) 3%, transparent);
+    }
+    html.light .bb-col:hover {
+      background: color-mix(in srgb, var(--ink) 6%, transparent);
+    }
+    html.light .bb-tab {
+      background: color-mix(in srgb, var(--ink) 3%, transparent);
+    }
+    html.light .ticker {
+      background: var(--panel-2);
+    }
+    html.light .ticker-item {
+      color: var(--amber-text);
     }
     .billboard::before {
       /* scanlines */
@@ -152,7 +210,7 @@
       height: 120px;
       overflow: hidden;
       background:
-        repeating-linear-gradient(135deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 12px),
+        repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 4%, transparent) 0 2px, transparent 2px 12px),
         linear-gradient(160deg, color-mix(in srgb, var(--accent, #333) 14%, transparent), transparent 70%);
       border-bottom: 1px solid var(--line);
     }
@@ -187,6 +245,12 @@
       backdrop-filter: blur(4px);
     }
     .cover-btn:hover { color: var(--ink); border-color: var(--amber-dim); }
+
+    /* Título e badges sobre a capa sempre em tom claro: ficam sobre a faixa escura do ::after,
+       que é fixa (não segue o tema) para manter o contraste sobre fotos de capa quaisquer */
+    .cover-title { color: #f2f1ec; }
+    .course-card:hover .cover-title { color: var(--amber); }
+    .cover-subtext { color: #c7c9ce; }
 
     .bb-title {
       font-weight: 900;
@@ -283,11 +347,11 @@
 
     .btn {
       border: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.03);
+      background: color-mix(in srgb, var(--ink) 4%, transparent);
       color: var(--ink-2);
       transition: all 0.15s;
     }
-    .btn:hover { background: rgba(255, 255, 255, 0.07); color: var(--ink); border-color: var(--line-strong); }
+    .btn:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); border-color: var(--line-strong); }
 
     select.field, input.field {
       background: var(--panel-2);
@@ -299,14 +363,14 @@
     }
     select.field:focus, input.field:focus { outline: 1px solid var(--amber-dim); }
 
-    .meter { background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; }
+    .meter { background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 999px; overflow: hidden; }
     .meter > div { background: var(--amber); height: 100%; border-radius: 999px; }
 
     .carousel-scroll::-webkit-scrollbar { height: 5px; }
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); }
+    ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 14%, transparent); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--ink) 24%, transparent); }
 
     .fade-swap { animation: fadeSwap 0.45s ease; }
     @keyframes fadeSwap {
@@ -318,7 +382,7 @@
       position: fixed;
       inset: 0;
       z-index: 100;
-      background: var(--bg);
+      background: #050608;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -379,6 +443,8 @@
       0%, 60% { opacity: 1; }
       61%, 100% { opacity: .35; }
     }
+
+    html.light .text-\[var\(--amber\)\] { color: var(--amber-text) !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-amber-400/30 selection:text-amber-100">
@@ -392,13 +458,13 @@
         <path d="M12 2.6 V5.4 M12 18.6 V21.4 M2.6 12 H5.4 M18.6 12 H21.4" stroke="#050608" stroke-width="2.2" stroke-linecap="round" />
       </svg>
     </div>
-    <div class="text-xl font-black tracking-tight leading-none" style="font-family:'Archivo',sans-serif">Lead<span class="text-[var(--amber)]">Trackr</span></div>
+    <div class="text-xl font-black tracking-tight leading-none" style="font-family:'Archivo',sans-serif;color:#f2f1ec">Lead<span style="color:#ffb224">Trackr</span></div>
     <div class="splash-bar"><div></div></div>
     <div class="splash-label">Carregando dados</div>
   </div>
 
   <!-- ============ TOP BAR ============ -->
-  <header class="border-b border-[var(--line)] bg-[#07080b]/90 backdrop-blur sticky top-0 z-30">
+  <header class="border-b border-[var(--line)] bg-[var(--header-bg)] backdrop-blur sticky top-0 z-30">
     <div class="max-w-[1500px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       <button onclick="goHome()" title="Voltar ao início" class="flex items-center gap-3 text-left group shrink-0">
         <div class="w-9 h-9 rounded-xl bg-[var(--amber)] flex items-center justify-center transition group-hover:shadow-[0_0_16px_rgba(255,178,36,.55)] group-hover:-translate-y-px">
@@ -429,6 +495,8 @@
           </div>
           <div id="updatedAtText" class="label-xs mt-1 normal-case tracking-normal">atualizado --:--:--</div>
         </div>
+        <button id="themeToggleBtn" onclick="toggleTheme()" title="Alternar tema claro/escuro"
+          class="btn h-9 w-9 rounded-lg flex items-center justify-center shrink-0"></button>
         <button onclick="openAdmModal()" title="Filtro de ADMs"
           class="btn h-9 w-9 rounded-lg flex items-center justify-center shrink-0">
           <svg class="w-4 h-4 text-[var(--ink-2)]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -530,8 +598,8 @@
         </div>
 
         <!-- Legenda de Fases -->
-        <div class="inline-block rounded-lg border border-[var(--line)] overflow-hidden bg-white/[0.02] text-[11px]">
-          <div class="px-3 py-1.5 label-xs bg-white/[0.03] border-b border-[var(--line)]">Legenda de fases</div>
+        <div class="inline-block rounded-lg border border-[var(--line)] overflow-hidden bg-[var(--panel-2)] text-[11px]">
+          <div class="px-3 py-1.5 label-xs bg-[var(--panel)] border-b border-[var(--line)]">Legenda de fases</div>
           <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--line)]">
             <div class="flex items-center justify-between gap-3 px-3 py-1.5">
               <span class="font-medium text-[var(--ink-2)]">PRÉ-QUALI</span>
@@ -555,7 +623,7 @@
         <div class="overflow-x-auto rounded-lg border border-[var(--line)]">
           <table class="w-full text-xs border-collapse tnum">
             <thead id="compareTableHead"></thead>
-            <tbody id="compareTableBody" class="divide-y divide-white/[0.05]"></tbody>
+            <tbody id="compareTableBody" class="divide-y divide-[var(--line)]"></tbody>
           </table>
         </div>
       </div>
@@ -662,7 +730,7 @@
       </div>
 
       <div class="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
-        <div class="bg-white/[0.03] border border-[var(--line)] rounded-lg p-3.5 space-y-3">
+        <div class="bg-[var(--panel-2)] border border-[var(--line)] rounded-lg p-3.5 space-y-3">
           <p class="text-xs text-[var(--ink-2)] leading-relaxed">
             A detecção marca como ADM todo número que já entrou em mais de
             <span class="font-mono text-[var(--ink)]">N</span> grupos. É uma consulta pesada —
@@ -712,16 +780,25 @@
     ];
 
     // Paleta categórica validada (adjacente, modo escuro, superfície #0b0c10)
-    const COMPARE_COLORS = [
+    const COMPARE_COLORS_DARK = [
       { hex: '#338ced', headerBg: 'background:rgba(51,140,237,.14);color:#9ec7f5;border-color:rgba(51,140,237,.4)' },
       { hex: '#e76624', headerBg: 'background:rgba(231,102,36,.14);color:#f3a87e;border-color:rgba(231,102,36,.4)' },
       { hex: '#00a888', headerBg: 'background:rgba(0,168,136,.14);color:#6fd3bf;border-color:rgba(0,168,136,.4)' },
       { hex: '#d28e05', headerBg: 'background:rgba(210,142,5,.14);color:#e8bd6a;border-color:rgba(210,142,5,.4)' }
     ];
+    // Mesma paleta, reescalonada para superfície clara (validada: contraste >= 4.9:1 contra #f7f7f5)
+    const COMPARE_COLORS_LIGHT = [
+      { hex: '#338ced', headerBg: 'background:rgba(51,140,237,.12);color:#1d4ed8;border-color:rgba(51,140,237,.45)' },
+      { hex: '#e76624', headerBg: 'background:rgba(231,102,36,.12);color:#b8470f;border-color:rgba(231,102,36,.45)' },
+      { hex: '#00a888', headerBg: 'background:rgba(0,168,136,.12);color:#0a7a62;border-color:rgba(0,168,136,.45)' },
+      { hex: '#d28e05', headerBg: 'background:rgba(210,142,5,.12);color:#8a5e02;border-color:rgba(210,142,5,.45)' }
+    ];
+    const getCompareColors = () => (isLightTheme() ? COMPARE_COLORS_LIGHT : COMPARE_COLORS_DARK);
 
     const CHART_FONT = { family: 'Archivo', size: 11 };
-    const CHART_TICK_COLOR = '#9aa0ad';
-    const CHART_GRID_COLOR = 'rgba(255,255,255,0.05)';
+    const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const getChartTickColor = () => cssVar('--ink-2') || '#9aa0ad';
+    const getChartGridColor = () => cssVar('--line') || 'rgba(255,255,255,0.05)';
 
     let rawData = null;
     let selectedCourseKey = null;
@@ -738,6 +815,17 @@
 
     const fmt = (n) => Number(n || 0).toLocaleString('pt-BR');
     const courseOf = (key) => COURSES.find((x) => x.key === key) || COURSES[COURSES.length - 1];
+
+    // Algumas cores de destaque dos cursos (escolhidas para fundo escuro) não têm contraste
+    // suficiente como TEXTO sobre fundo claro; esta função devolve uma variante legível
+    // quando o tema claro está ativo. Usos decorativos (bolinha, borda) continuam com a cor original.
+    const COURSE_ACCENT_TEXT_LIGHT = { PES: '#6d28d9' };
+    function accentTextColor(course) {
+      if (!isLightTheme()) return course.accent;
+      if (course.key === 'BLACK') return 'var(--amber-text)';
+      if (course.key === 'OUTROS') return 'var(--ink-2)';
+      return COURSE_ACCENT_TEXT_LIGHT[course.key] || course.accent;
+    }
 
     /* ============ ORDENAÇÃO POR DATA DO LANÇAMENTO ============ */
     // Extrai mês/ano do código do lançamento: "PI-JAN-27" → 202701, "PBB-ABR-26" → 202604,
@@ -1003,7 +1091,7 @@
           <div class="flex items-end justify-between gap-4 flex-wrap">
             <div class="min-w-0 space-y-3">
               <div class="flex items-center gap-2.5 flex-wrap">
-                <span class="font-mono text-[11px] tracking-[0.15em] px-2 py-0.5 border" style="color:${course.accent};border-color:${course.accent}66">${course.title.toUpperCase()}</span>
+                <span class="font-mono text-[11px] tracking-[0.15em] px-2 py-0.5 border" style="color:${accentTextColor(course)};border-color:${course.accent}66">${course.title.toUpperCase()}</span>
                 <span class="font-mono text-[11px] tracking-[0.15em] px-2 py-0.5 border border-[var(--line-strong)] text-[var(--ink-2)]">${slide.code}</span>
               </div>
               <h2 class="bb-title" title="${ref.displayName}">${ref.displayName}</h2>
@@ -1206,7 +1294,7 @@
         return `
           <button onclick="openCourse('${course.key}')"
             class="px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-2 shrink-0 whitespace-nowrap
-              ${active ? 'bg-white/[0.09] text-white' : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-white/[0.04]'}">
+              ${active ? 'bg-[var(--panel-2)] text-[var(--ink)]' : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--panel-2)]'}">
             <span class="w-1.5 h-1.5 rounded-full" style="background:${course.accent}"></span>
             ${course.title}
             <span class="font-mono text-[10px] opacity-60 tnum">${count}</span>
@@ -1228,12 +1316,12 @@
       const course = courseOf(c.courseKey);
 
       const statusHtml = c.activeInSendflow
-        ? '<span class="inline-flex items-center gap-1.5 text-[11px] font-medium" style="color:#ffb224"><span class="live-dot" style="background:#ffb224;box-shadow:0 0 8px rgba(255,178,36,.8)"></span>No ar</span>'
+        ? '<span class="inline-flex items-center gap-1.5 text-[11px] font-medium" style="color:var(--amber-text)"><span class="live-dot" style="background:#ffb224;box-shadow:0 0 8px rgba(255,178,36,.8)"></span>No ar</span>'
         : '<span class="inline-flex items-center gap-1.5 text-[var(--ink-3)] text-[11px] font-medium"><span class="w-1.5 h-1.5 rounded-full bg-[var(--ink-3)]"></span>Encerrada</span>';
 
       const avatarHtml = c.image
         ? `<img src="${c.image}" alt="" class="w-10 h-10 rounded-md object-cover border border-[var(--line-strong)] shrink-0" />`
-        : `<div class="w-10 h-10 rounded-md panel-2 flex items-center justify-center text-[10px] font-mono font-semibold shrink-0" style="color:${course.accent}">${c.courseKey}</div>`;
+        : `<div class="w-10 h-10 rounded-md panel-2 flex items-center justify-center text-[10px] font-mono font-semibold shrink-0" style="color:${accentTextColor(course)}">${c.courseKey}</div>`;
 
       const expandedHtml = isExpanded
         ? `<div class="mt-2 pt-2.5 border-t border-[var(--line)] space-y-1.5 max-h-48 overflow-y-auto pr-1" onclick="event.stopPropagation()">
@@ -1241,7 +1329,7 @@
               ? c.groups.slice(0, 15).map((g) => {
                   const gPct = Math.min(100, Math.round((g.total_leads_ativos / limit) * 100));
                   return `
-                    <div class="flex items-center justify-between text-[11px] gap-2 bg-white/[0.025] px-2.5 py-1.5 rounded-md">
+                    <div class="flex items-center justify-between text-[11px] gap-2 bg-[var(--panel-2)] px-2.5 py-1.5 rounded-md">
                       <span class="text-[var(--ink-2)] truncate">${g.nome_grupo}</span>
                       <div class="flex items-center gap-2 shrink-0 tnum">
                         <div class="meter w-14 h-1"><div style="width:${gPct}%"></div></div>
@@ -1270,7 +1358,7 @@
                 </div>
               </div>
             </div>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${c.type === 'VIP' ? 'bg-[var(--amber)]/10 text-[var(--amber)] border-[var(--amber)]/30' : 'bg-white/[0.04] text-[var(--ink-3)] border-[var(--line)]'}">
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${c.type === 'VIP' ? 'bg-[var(--amber)]/10 text-[var(--amber)] border-[var(--amber)]/30' : 'bg-[var(--panel-2)] text-[var(--ink-3)] border-[var(--line)]'}">
               ${c.type}
             </span>
           </div>
@@ -1344,8 +1432,8 @@
                 ${cover ? `<button class="cover-btn" onclick="removeCover('${course.key}', event)" title="Remover capa">×</button>` : ''}
               </div>
               <div class="absolute bottom-2.5 left-3.5 right-3.5 z-[1] flex items-end justify-between gap-3">
-                <div class="display text-lg uppercase leading-tight group-hover:text-[var(--amber)] transition">${course.title}</div>
-                <span class="font-mono text-xs text-[var(--ink-2)] tnum shrink-0">${items.length} camp.</span>
+                <div class="cover-title display text-lg uppercase leading-tight transition">${course.title}</div>
+                <span class="font-mono text-xs tnum shrink-0 cover-subtext">${items.length} camp.</span>
               </div>
             </div>
 
@@ -1353,7 +1441,7 @@
               <div class="text-xs text-[var(--ink-3)]">${course.desc}</div>
               <div class="flex items-center justify-between pt-3 border-t border-[var(--line)] text-xs">
                 <span class="text-[var(--ink-3)] tnum">
-                  ${activeCount > 0 ? `<span class="font-semibold" style="color:${course.accent}">${activeCount} no ar</span> · ` : ''}
+                  ${activeCount > 0 ? `<span class="font-semibold" style="color:${accentTextColor(course)}">${activeCount} no ar</span> · ` : ''}
                   ${pastCount} anterior(es) · <span class="font-mono">${fmt(leads)}</span>
                 </span>
                 <span class="text-[var(--ink-2)] group-hover:translate-x-0.5 transition">Comparar →</span>
@@ -1477,7 +1565,7 @@
       const labels = Array.from({ length: maxDays }, (_, i) => `Dia ${i + 1}`);
 
       const datasets = seriesList.map((s, idx) => {
-        const color = COMPARE_COLORS[idx % COMPARE_COLORS.length].hex;
+        const color = getCompareColors()[idx % getCompareColors().length].hex;
         return {
           label: `[${s.c.launchCode}] ${s.c.displayName}`,
           data: labels.map((_, i) => (s.rows[i] ? s.rows[i][metric] : null)),
@@ -1500,10 +1588,10 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { labels: { color: CHART_TICK_COLOR, boxWidth: 10, font: CHART_FONT } } },
+          plugins: { legend: { labels: { color: getChartTickColor(), boxWidth: 10, font: CHART_FONT } } },
           scales: {
-            x: { ticks: { color: CHART_TICK_COLOR, font: CHART_FONT }, grid: { color: CHART_GRID_COLOR } },
-            y: { ticks: { color: CHART_TICK_COLOR, font: CHART_FONT }, grid: { color: CHART_GRID_COLOR } }
+            x: { ticks: { color: getChartTickColor(), font: CHART_FONT }, grid: { color: getChartGridColor() } },
+            y: { ticks: { color: getChartTickColor(), font: CHART_FONT }, grid: { color: getChartGridColor() } }
           }
         }
       });
@@ -1517,13 +1605,13 @@
       selector.innerHTML = available.map((c) => {
         const idx = compareSelectedNames.indexOf(c.name);
         const isSel = idx !== -1;
-        const style = isSel ? COMPARE_COLORS[idx % COMPARE_COLORS.length].headerBg : '';
+        const style = isSel ? getCompareColors()[idx % getCompareColors().length].headerBg : '';
 
         return `
           <button onclick='toggleCompareCampaign(${JSON.stringify(c.name)})'
             style="${style}"
             class="px-3 py-1.5 rounded-md text-xs font-medium border transition flex items-center gap-1.5 tnum
-              ${isSel ? '' : 'bg-white/[0.02] text-[var(--ink-3)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--ink-2)]'}">
+              ${isSel ? '' : 'bg-[var(--panel-2)] text-[var(--ink-3)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--ink-2)]'}">
             <span>${isSel ? '✓' : '+'}</span>
             <span>${c.displayName}</span>
             <span class="opacity-70 font-mono text-[11px]">${fmt(c.activeLeads)}</span>
@@ -1551,20 +1639,20 @@
       const maxDays = Math.max(0, ...seriesList.map((s) => s.rows.length));
 
       const topHeaderCells = seriesList.map((s, idx) => {
-        const colStyle = COMPARE_COLORS[idx % COMPARE_COLORS.length].headerBg;
+        const colStyle = getCompareColors()[idx % getCompareColors().length].headerBg;
         const startVal = getCampaignEffectiveStartDate(s.c);
         const isCustom = Boolean(customStartDates[s.c.name]);
         return `
-          <th colspan="5" class="px-3 py-2.5 text-center border-l border-white/[0.07]" style="${colStyle}">
+          <th colspan="5" class="px-3 py-2.5 text-center border-l border-[var(--line)]" style="${colStyle}">
             <div class="font-semibold text-xs">${s.c.displayName}</div>
             <div class="text-[11px] opacity-85 font-normal mt-0.5 tnum">Ativos atuais: <strong>${fmt(s.c.activeLeads)}</strong></div>
             <div class="mt-2 flex items-center justify-center gap-1.5">
               <label class="text-[10px] opacity-75">Início:</label>
               <input type="date" value="${startVal}"
                 onchange='setCampaignStartDate(${JSON.stringify(s.c.name)}, this.value)'
-                class="bg-black/40 border border-white/15 rounded px-1.5 py-0.5 text-[11px] text-white font-mono focus:outline-none" />
+                class="bg-[var(--panel-2)] border border-[var(--line-strong)] rounded px-1.5 py-0.5 text-[11px] text-[var(--ink)] font-mono focus:outline-none" />
               ${isCustom
-                ? `<button onclick='setCampaignStartDate(${JSON.stringify(s.c.name)}, "")' title="Voltar para primeira data do banco" class="text-[11px] px-1.5 py-0.5 rounded bg-black/40 hover:bg-black/60 border border-white/15">↺</button>`
+                ? `<button onclick='setCampaignStartDate(${JSON.stringify(s.c.name)}, "")' title="Voltar para primeira data do banco" class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--panel-2)] hover:bg-[var(--line)] border border-[var(--line-strong)]">↺</button>`
                 : ''}
             </div>
           </th>
@@ -1577,7 +1665,7 @@
           ? '<svg class="w-3 h-3 inline ml-1 animate-spin text-[var(--amber)]" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>'
           : '';
         return `
-          <th class="px-2 py-2 text-center text-[var(--ink-3)] font-medium border-l border-white/[0.07]">Data</th>
+          <th class="px-2 py-2 text-center text-[var(--ink-3)] font-medium border-l border-[var(--line)]">Data</th>
           <th class="px-2 py-2 text-right text-[var(--s3)] font-medium">Entradas</th>
           <th class="px-2 py-2 text-right text-[var(--live)] font-medium">Saídas</th>
           <th class="px-2 py-2 text-right text-[var(--s1)] font-medium">Acum.</th>
@@ -1586,11 +1674,11 @@
       }).join('');
 
       thead.innerHTML = `
-        <tr class="bg-[#0e1016]">
-          <th rowspan="2" class="px-3 py-2 text-center text-[var(--ink-2)] font-semibold bg-[#0e1016] sticky left-0 z-10 border-r border-white/[0.07]">DIA</th>
+        <tr class="bg-[var(--panel-2)]">
+          <th rowspan="2" class="px-3 py-2 text-center text-[var(--ink-2)] font-semibold bg-[var(--panel-2)] sticky left-0 z-10 border-r border-[var(--line)]">DIA</th>
           ${topHeaderCells}
         </tr>
-        <tr class="bg-[#12141c] border-b border-white/[0.07]">
+        <tr class="bg-[var(--panel)] border-b border-[var(--line)]">
           ${subHeaderCells}
         </tr>
       `;
@@ -1599,7 +1687,7 @@
         if (dayNum <= 14) return { label: 'PRÉ-QUALI', dayCell: 'bg-[#0e3d7e] text-blue-100', rowBg: 'bg-[#0e3d7e]/10' };
         if (dayNum <= 28) return { label: 'CAPTAÇÃO', dayCell: 'bg-[#1b64be] text-white', rowBg: 'bg-[#1b64be]/10' };
         if (dayNum <= 32 || dayNum === 36) return { label: 'AULAS NO AR', dayCell: 'bg-[#338ced] text-white font-semibold', rowBg: 'bg-[#338ced]/15' };
-        return { label: 'CARRINHO ABERTO', dayCell: 'bg-[#84b9f3]/25 text-sky-100', rowBg: 'bg-[#84b9f3]/5' };
+        return { label: 'CARRINHO ABERTO', dayCell: 'bg-[#84b9f3]/25 text-[var(--ink-2)]', rowBg: 'bg-[#84b9f3]/5' };
       }
 
       let rowsHtml = '';
@@ -1610,11 +1698,11 @@
           const r = s.rows[i];
           if (!r) {
             return `
-              <td class="px-2 py-2 text-center text-zinc-700 border-l border-white/[0.06]">-</td>
-              <td class="px-2 py-2 text-right text-zinc-700">-</td>
-              <td class="px-2 py-2 text-right text-zinc-700">-</td>
-              <td class="px-2 py-2 text-right text-zinc-700">-</td>
-              <td class="px-2.5 py-2 text-right text-zinc-700">-</td>
+              <td class="px-2 py-2 text-center text-[var(--ink-3)] border-l border-[var(--line)]">-</td>
+              <td class="px-2 py-2 text-right text-[var(--ink-3)]">-</td>
+              <td class="px-2 py-2 text-right text-[var(--ink-3)]">-</td>
+              <td class="px-2 py-2 text-right text-[var(--ink-3)]">-</td>
+              <td class="px-2.5 py-2 text-right text-[var(--ink-3)]">-</td>
             `;
           }
           let unicosCell;
@@ -1623,13 +1711,13 @@
           } else if (s.c.dailyUniquesError) {
             unicosCell = '<span class="text-[10px] text-[var(--live)]">Erro</span>';
           } else if (uniquesInflight.has(s.c.name) || r.unicos === null || r.unicos === undefined) {
-            unicosCell = '<svg class="w-3 h-3 inline animate-spin text-[var(--amber)]/80" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>';
+            unicosCell = '<svg class="w-3 h-3 inline animate-spin text-[var(--amber)]" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>';
           } else {
             unicosCell = fmt(r.unicos);
           }
 
           return `
-            <td class="px-2 py-2 text-center text-[var(--ink-2)] font-mono border-l border-white/[0.06] whitespace-nowrap">${r.dateBr}</td>
+            <td class="px-2 py-2 text-center text-[var(--ink-2)] font-mono border-l border-[var(--line)] whitespace-nowrap">${r.dateBr}</td>
             <td class="px-2 py-2 text-right text-[var(--s3)] font-mono">+${fmt(r.entradas)}</td>
             <td class="px-2 py-2 text-right text-[var(--live)] font-mono">-${fmt(r.saidas)}</td>
             <td class="px-2 py-2 text-right text-[var(--ink-2)] font-mono">${fmt(r.acumulado)}</td>
@@ -1638,8 +1726,8 @@
         }).join('');
 
         rowsHtml += `
-          <tr class="${phase.rowBg} hover:bg-white/[0.04] transition">
-            <td class="px-3 py-1.5 text-center sticky left-0 z-10 border-r border-white/[0.07] whitespace-nowrap ${phase.dayCell}">
+          <tr class="${phase.rowBg} hover:bg-[var(--panel-2)] transition">
+            <td class="px-3 py-1.5 text-center sticky left-0 z-10 border-r border-[var(--line)] whitespace-nowrap ${phase.dayCell}">
               <div class="font-semibold">Dia ${dayNum}</div>
               <div class="text-[9px] opacity-80 font-normal leading-tight">${phase.label}</div>
             </td>
@@ -1723,9 +1811,9 @@
         : '<span class="w-1.5 h-1.5 rounded-full bg-[var(--ink-3)] inline-block"></span> <span class="text-[var(--ink-3)]">Campanha encerrada</span>';
 
       document.getElementById('detailBadges').innerHTML = `
-        <span class="text-[11px] font-mono px-2.5 py-1 rounded-md bg-white/[0.04] border border-[var(--line)] text-[var(--ink-2)]">${c.courseLabel}</span>
-        <span class="text-[11px] font-mono px-2.5 py-1 rounded-md bg-white/[0.04] border border-[var(--line)] text-[var(--ink-2)]">${c.launchCode}</span>
-        <span class="text-[11px] font-mono px-2.5 py-1 rounded-md border ${c.type === 'VIP' ? 'bg-[var(--amber)]/10 text-[var(--amber)] border-[var(--amber)]/30' : 'bg-white/[0.04] text-[var(--ink-2)] border-[var(--line)]'}">${c.type}</span>
+        <span class="text-[11px] font-mono px-2.5 py-1 rounded-md bg-[var(--panel-2)] border border-[var(--line)] text-[var(--ink-2)]">${c.courseLabel}</span>
+        <span class="text-[11px] font-mono px-2.5 py-1 rounded-md bg-[var(--panel-2)] border border-[var(--line)] text-[var(--ink-2)]">${c.launchCode}</span>
+        <span class="text-[11px] font-mono px-2.5 py-1 rounded-md border ${c.type === 'VIP' ? 'bg-[var(--amber)]/10 text-[var(--amber)] border-[var(--amber)]/30' : 'bg-[var(--panel-2)] text-[var(--ink-2)] border-[var(--line)]'}">${c.type}</span>
       `;
 
       renderDetailChart();
@@ -1831,10 +1919,10 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { labels: { color: CHART_TICK_COLOR, boxWidth: 10, font: CHART_FONT } } },
+          plugins: { legend: { labels: { color: getChartTickColor(), boxWidth: 10, font: CHART_FONT } } },
           scales: {
-            x: { ticks: { color: CHART_TICK_COLOR, font: CHART_FONT }, grid: { color: CHART_GRID_COLOR } },
-            y: { ticks: { color: CHART_TICK_COLOR, font: CHART_FONT }, grid: { color: CHART_GRID_COLOR } }
+            x: { ticks: { color: getChartTickColor(), font: CHART_FONT }, grid: { color: getChartGridColor() } },
+            y: { ticks: { color: getChartTickColor(), font: CHART_FONT }, grid: { color: getChartGridColor() } }
           }
         }
       });
@@ -1890,7 +1978,7 @@
       document.getElementById('admCount').textContent = `${admins.length}`;
 
       if (needsMigration) {
-        list.innerHTML = '<div class="text-xs py-3 text-center" style="color:#ffb224">Rode o item 8 do supabase_migration_fix.sql no Supabase para ativar o filtro.</div>';
+        list.innerHTML = '<div class="text-xs py-3 text-center" style="color:var(--amber-text)">Rode o item 8 do supabase_migration_fix.sql no Supabase para ativar o filtro.</div>';
         return;
       }
       if (admins.length === 0) {
@@ -1899,7 +1987,7 @@
       }
 
       list.innerHTML = admins.map((a) => `
-        <div class="flex items-center justify-between gap-2 bg-white/[0.025] border border-[var(--line)] px-3 py-2 rounded-md">
+        <div class="flex items-center justify-between gap-2 bg-[var(--panel-2)] border border-[var(--line)] px-3 py-2 rounded-md">
           <div class="min-w-0">
             <div class="font-mono text-xs text-[var(--ink)] tnum">${a.numero}</div>
             <div class="label-xs mt-0.5 normal-case tracking-normal">
@@ -2056,6 +2144,34 @@
       const s = String(countdownSec % 60).padStart(2, '0');
       document.getElementById('countdownText').textContent = `${m}:${s}`;
     }, 1000);
+
+    /* ============ TEMA CLARO / ESCURO ============ */
+    const ICON_SUN = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-6.364-2.386 1.591-1.591M3 12h2.25m.386-6.364 1.591 1.591M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg>';
+    const ICON_MOON = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" /></svg>';
+
+    function isLightTheme() {
+      return document.documentElement.classList.contains('light');
+    }
+
+    function renderThemeToggleIcon() {
+      const btn = document.getElementById('themeToggleBtn');
+      if (!btn) return;
+      // Mostra o ícone do modo para o qual o clique leva (padrão comum de toggles de tema)
+      btn.innerHTML = isLightTheme() ? ICON_MOON : ICON_SUN;
+      btn.title = isLightTheme() ? 'Mudar para tema escuro' : 'Mudar para tema claro';
+    }
+
+    function toggleTheme() {
+      const nowLight = !isLightTheme();
+      document.documentElement.classList.toggle('light', nowLight);
+      try { localStorage.setItem('ltTheme', nowLight ? 'light' : 'dark'); } catch (e) {}
+      renderThemeToggleIcon();
+      // Gráficos são desenhados em canvas: não herdam variáveis CSS sozinhos, precisam redesenhar
+      if (selectedCampaign) renderDetailChart();
+      if (selectedCourseKey) renderCompareChart();
+    }
+
+    renderThemeToggleIcon();
 
     loadDashboard(false);
   </script>
