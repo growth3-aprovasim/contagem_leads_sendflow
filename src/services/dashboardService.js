@@ -60,7 +60,10 @@ function persistArchivedDiskCache() {
     }
     const uniques = {};
     for (const [k, v] of dailyUniquesCache.entries()) {
-      uniques[k] = v;
+      const campStats = campaignStatsCache.get(k);
+      if (campStats?.campaign && !campStats.campaign.activeInSendflow) {
+        uniques[k] = v;
+      }
     }
     fs.writeFileSync(archivedCacheFilePath, JSON.stringify({ stats, uniques }), 'utf8');
   } catch (err) {
@@ -380,11 +383,18 @@ async function fetchDashboardSnapshot() {
 }
 
 function attachCachedDailyUniques(snapshot) {
+  const now = Date.now();
   return {
     ...snapshot,
     campaigns: (snapshot.campaigns || []).map((c) => {
       const cachedUniques = dailyUniquesCache.get(c.name);
-      if (cachedUniques && cachedUniques.data?.rows) {
+      if (!cachedUniques || !cachedUniques.data?.rows) return c;
+
+      const isValid = c.activeInSendflow
+        ? (now - cachedUniques.fetchedAtMs) < DASHBOARD_CACHE_TTL_MS
+        : isArchivedCacheValid(cachedUniques.fetchedAtMs);
+
+      if (isValid) {
         return {
           ...c,
           dailyUniques: cachedUniques.data.rows,

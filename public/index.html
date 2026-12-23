@@ -827,6 +827,8 @@
     let customStartDates = {};
     let courseCovers = {};
     let coverTargetKey = null;
+    let bbAnalysisExpanded = false;
+    let latestBillboardSummaryText = '';
 
     const fmt = (n) => Number(n || 0).toLocaleString('pt-BR');
     const courseOf = (key) => COURSES.find((x) => x.key === key) || COURSES[COURSES.length - 1];
@@ -941,7 +943,7 @@
     setInterval(() => {
       const slides = getBillboardSlides();
       if (slides.length === 0 || selectedCourseKey || selectedCampaign) return;
-      if (bbPinned || bbHover || slides.length < 2) {
+      if (bbPinned || bbHover || bbAnalysisExpanded || slides.length < 2) {
         updateBillboardProgress(slides);
         return;
       }
@@ -959,7 +961,7 @@
     function updateBillboardProgress(slides) {
       const fill = document.querySelector('#bbTabs .bb-tab.on .fill');
       if (fill) {
-        const pct = (bbPinned || bbHover || slides.length < 2) ? 0 : Math.min(100, ((bbSec + 1) / BB_INTERVAL) * 100);
+        const pct = (bbPinned || bbHover || bbAnalysisExpanded || slides.length < 2) ? 0 : Math.min(100, ((bbSec + 1) / BB_INTERVAL) * 100);
         fill.style.width = pct + '%';
       }
     }
@@ -1117,6 +1119,8 @@
           <div class="grid ${both ? 'md:grid-cols-2' : 'md:grid-cols-1 max-w-3xl'} gap-4">
             ${cols.join('')}
           </div>
+
+          <div id="bbSummaryStrip" class="border border-[var(--line)] bg-[var(--panel-2)]/70 rounded-lg px-4 py-3 space-y-3"></div>
         </div>
       `;
 
@@ -1128,6 +1132,7 @@
         const el = document.getElementById('bbNum-v');
         if (el) animateCount(el, slide.vip.activeLeads || 0);
       }
+      renderBillboardSummaryStrip(ref);
       updateBillboardProgress(slides);
     }
 
@@ -1270,17 +1275,36 @@
       });
     }
 
-    function autoPickCompareCampaigns() {
-      const list = getCourseCampaigns();
-      if (list.length === 0 && courseTypeFilter !== 'ALL') courseTypeFilter = 'ALL';
-      const effective = getCourseCampaigns();
-      const sorted = [...effective].sort((a, b) => {
+    function pickAutoCompareFor(pool, primaryOverride = null) {
+      const sorted = [...pool].sort((a, b) => {
         if (a.activeInSendflow !== b.activeInSendflow) return a.activeInSendflow ? -1 : 1;
         const diff = launchDateKey(b) - launchDateKey(a);
         if (diff !== 0) return diff;
         return campaignLastDay(b).localeCompare(campaignLastDay(a));
       });
-      compareSelectedNames = sorted.slice(0, 3).map((c) => c.name);
+      if (sorted.length === 0) return [];
+
+      const primary = primaryOverride || sorted[0];
+      const picks = [primary];
+      const primaryKey = launchDateKey(primary);
+
+      if (primaryKey > 0 && (primaryKey % 100) > 0) {
+        const sameMonthPrevYear = sorted.find(
+          (c) => c.name !== primary.name && launchDateKey(c) === primaryKey - 100
+        );
+        if (sameMonthPrevYear) picks.push(sameMonthPrevYear);
+      }
+
+      const lastLaunch = sorted.find((c) => !picks.some((p) => p.name === c.name));
+      if (lastLaunch) picks.push(lastLaunch);
+
+      return picks;
+    }
+
+    function autoPickCompareCampaigns() {
+      const list = getCourseCampaigns();
+      if (list.length === 0 && courseTypeFilter !== 'ALL') courseTypeFilter = 'ALL';
+      compareSelectedNames = pickAutoCompareFor(getCourseCampaigns()).map((c) => c.name);
     }
 
     function toggleCompareCampaign(name) {
@@ -1563,6 +1587,11 @@
             renderCompareChart();
             renderCourseComparisonTableOnly();
             renderDailySummary();
+          } else if (!selectedCampaign) {
+            const slides = getBillboardSlides();
+            const slide = slides[bbIdx];
+            const ref = slide && (slide.normal || slide.vip);
+            if (ref) renderBillboardSummaryStrip(ref);
           }
         }
       }
@@ -1654,32 +1683,88 @@
       });
     }
 
-    function renderDailySummary() {
-      const panel = document.getElementById('dailySummaryPanel');
-      const headlineEl = document.getElementById('summaryHeadline');
-      const sublineEl = document.getElementById('summarySubline');
-      const bodyEl = document.getElementById('dailySummaryBody');
-      if (!panel || !bodyEl) return;
+    function toggleBillboardAnalysis(ev) {
+      if (ev) ev.stopPropagation();
+      bbAnalysisExpanded = !bbAnalysisExpanded;
+      const slides = getBillboardSlides();
+      const slide = slides[bbIdx];
+      const ref = slide && (slide.normal || slide.vip);
+      if (ref) renderBillboardSummaryStrip(ref);
+    }
 
-      const selected = getSelectedCompareCampaigns();
-      if (selected.length === 0) {
-        panel.classList.add('hidden');
+    function copyBillboardSummary(ev) {
+      if (ev) ev.stopPropagation();
+      if (!latestBillboardSummaryText) return;
+      navigator.clipboard?.writeText(latestBillboardSummaryText).then(() => {
+        const btn = document.getElementById('bbCopySummaryBtn');
+        if (!btn) return;
+        const prev = btn.textContent;
+        btn.textContent = 'Copiado ✓';
+        setTimeout(() => { btn.textContent = prev; }, 1800);
+      });
+    }
+
+    function renderBillboardSummaryStrip(primaryCampaign) {
+      const strip = document.getElementById('bbSummaryStrip');
+      if (!strip || !primaryCampaign || !rawData) return;
+
+      const pool = rawData.campaigns.filter(
+        (c) => c.courseKey === primaryCampaign.courseKey && c.type === primaryCampaign.type
+      );
+      const picked = pickAutoCompareFor(pool, primaryCampaign);
+      ensureDailyUniquesLoaded(picked);
+
+      const summary = computeLaunchSummary(picked);
+      if (!summary) {
+        strip.classList.add('hidden');
         return;
       }
-      panel.classList.remove('hidden');
+      strip.classList.remove('hidden');
+      latestBillboardSummaryText = summary.plainText;
 
+      const compactParts = [
+        `<span class="font-semibold text-[var(--ink)]">${summary.subline}</span>`,
+        `<span class="text-[var(--ink-3)]">·</span>`,
+        `<span class="font-mono font-bold text-[var(--amber)]">${summary.primaryLabel}</span>`
+      ];
+      for (const comp of summary.compactComparisons) {
+        compactParts.push(`<span class="text-[var(--ink-3)]">|</span>`);
+        compactParts.push(`<span>${comp}</span>`);
+      }
+      if (summary.compactRitmo) {
+        compactParts.push(`<span class="text-[var(--ink-3)]">|</span>`);
+        compactParts.push(`<span class="text-[var(--ink-2)]">${summary.compactRitmo}</span>`);
+      }
+
+      strip.innerHTML = `
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 leading-relaxed">
+            ${compactParts.join('')}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="bbCopySummaryBtn" onclick="copyBillboardSummary(event)"
+              class="btn px-2.5 py-1 rounded text-[11px] font-medium">Copiar</button>
+            <button onclick="toggleBillboardAnalysis(event)"
+              class="btn px-2.5 py-1 rounded text-[11px] font-medium ${bbAnalysisExpanded ? '!text-[var(--amber)] !border-[var(--amber)]/40' : ''}">
+              ${bbAnalysisExpanded ? 'Recolher análise ▴' : 'Ver análise completa ▾'}
+            </button>
+          </div>
+        </div>
+        ${bbAnalysisExpanded
+          ? `<div class="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-2 border-t border-[var(--line)] text-xs leading-relaxed">
+              ${summary.cardsHtml}
+            </div>`
+          : ''}
+      `;
+    }
+
+    function computeLaunchSummary(selected) {
+      if (!selected || selected.length === 0) return null;
       const seriesList = selected.map((c) => ({ c, rows: buildDailySeriesWithCumulative(c) }));
       const primary = seriesList[0];
       const others = seriesList.slice(1);
       const curDay = primary.rows.length;
-
-      if (curDay === 0) {
-        headlineEl.textContent = `GRUPOS ${primary.c.launchCode}`;
-        sublineEl.textContent = 'Sem dias registrados a partir da data de início selecionada.';
-        bodyEl.innerHTML = '';
-        latestSummaryPlainText = '';
-        return;
-      }
+      if (curDay === 0) return null;
 
       const phaseName = curDay <= 14
         ? 'pré-quali'
@@ -1689,10 +1774,10 @@
       const todayParts = (rawData?.todayBr || '').split('-');
       const dateBrNow = todayParts.length === 3 ? `${todayParts[2]}/${todayParts[1]}` : (primary.rows[curDay - 1]?.dateBr || '');
 
-      headlineEl.textContent = others.length > 0
+      const headline = others.length > 0
         ? `GRUPOS ${primary.c.launchCode} × LANÇAMENTOS ANTERIORES`
         : `GRUPOS ${primary.c.launchCode}`;
-      sublineEl.textContent = `${curDay}º dia da ${phaseName} · ${dateBrNow} ${timeBr}`;
+      const subline = `${curDay}º dia da ${phaseName} · ${dateBrNow} ${timeBr}`;
 
       const getVal = (rows, idx, fallbackActive) => {
         const r = rows[idx];
@@ -1705,23 +1790,25 @@
       const pPrev = curDay >= 2 ? getVal(primary.rows, curDay - 2, null) : null;
       const pDelta24 = (pNow !== null && pPrev !== null) ? (pNow - pPrev) : null;
 
-      // Bloco 1: PESSOAS NOS GRUPOS
       const linesPessoasHtml = [];
       const linesPessoasText = [];
+      const compactComparisons = [];
 
       const deltaStr = pDelta24 !== null
         ? ` (${pDelta24 >= 0 ? '+' : ''}${fmt(pDelta24)} em 24h)`
         : '';
+      const primaryLabel = `${primary.c.launchCode}: ${pNow !== null ? fmt(pNow) : '...'}${deltaStr}`;
       linesPessoasHtml.push(
         `<div>• <strong class="text-[var(--ink)]">${primary.c.launchCode}:</strong> <span class="font-mono font-bold text-[var(--amber)]">${pNow !== null ? fmt(pNow) : '...'}</span><span class="text-[var(--ink-3)]">${deltaStr}</span></div>`
       );
-      linesPessoasText.push(`• ${primary.c.launchCode}: ${pNow !== null ? fmt(pNow) : '...'}${deltaStr}`);
+      linesPessoasText.push(`• ${primaryLabel}`);
 
       for (const o of others) {
         const sameIdx = Math.min(curDay - 1, o.rows.length - 1);
         const oVal = sameIdx >= 0 ? getVal(o.rows, sameIdx, null) : null;
         if (oVal === null) {
           linesPessoasHtml.push(`<div>• <strong class="text-[var(--ink-2)]">${o.c.launchCode}:</strong> <span class="text-[var(--ink-3)]">carregando únicos…</span></div>`);
+          compactComparisons.push(`<span class="text-[var(--ink-3)]">vs ${o.c.launchCode}: …</span>`);
           continue;
         }
         const diff = pNow - oVal;
@@ -1733,9 +1820,9 @@
           `<div>• <strong class="text-[var(--ink-2)]">${o.c.launchCode}:</strong> <span class="font-mono font-semibold">${fmt(oVal)}</span>${dayNote} 👉 <span class="${badgeCls} font-semibold">${pct}% ${statusWord}</span></div>`
         );
         linesPessoasText.push(`• ${o.c.launchCode}: ${fmt(oVal)}${dayNote} 👉 estamos ${pct}% ${statusWord}`);
+        compactComparisons.push(`vs <strong>${o.c.launchCode}</strong>: <span class="font-mono">${fmt(oVal)}</span> <span class="${badgeCls} font-semibold">(${diff < 0 ? '−' : '+'}${pct}%)</span>`);
       }
 
-      // Bloco 2: DE ONDE VEM A DIFERENÇA (comparando com o 1º lançamento anterior que já tenha únicos carregados)
       const ref = others.find((o) => o.rows[0]?.unicos !== null && o.rows[0]?.unicos !== undefined) || others[0] || null;
       const linesDiffHtml = [];
       const linesDiffText = [];
@@ -1757,7 +1844,6 @@
             return cur - prev;
           };
 
-          // Dia 1
           const g1P = dailyGain(primary.rows, 0);
           const g1R = dailyGain(ref.rows, 0);
           if (g1P !== null && g1R !== null) {
@@ -1767,22 +1853,18 @@
             linesDiffText.push(`• ${txt}`);
           }
 
-          // Bloco Dia 2..4
           if (curDay >= 4 && ref.rows.length >= 4) {
             const pEnd4 = getVal(primary.rows, 3, null);
             const pStart1 = getVal(primary.rows, 0, null);
             const rEnd4 = getVal(ref.rows, 3, null);
             const rStart1 = getVal(ref.rows, 0, null);
             if (pEnd4 !== null && pStart1 !== null && rEnd4 !== null && rStart1 !== null) {
-              const bP = pEnd4 - pStart1;
-              const bR = rEnd4 - rStart1;
-              const txt = `Do 2º ao 4º dia: +${fmt(bP)} × +${fmt(bR)}`;
+              const txt = `Do 2º ao 4º dia: +${fmt(pEnd4 - pStart1)} × +${fmt(rEnd4 - rStart1)}`;
               linesDiffHtml.push(`<div>• ${txt}</div>`);
               linesDiffText.push(`• ${txt}`);
             }
           }
 
-          // Dia de maior desvio (entre Dia 2 e curDay)
           let maxGap = 0;
           let maxDayInfo = null;
           const limitIdx = Math.min(curDay, ref.rows.length);
@@ -1808,7 +1890,6 @@
         linesDiffHtml.push('<div class="text-[var(--ink-3)]">Selecione mais uma campanha para comparar o desvio dia a dia.</div>');
       }
 
-      // Bloco 3: RITMO
       const linesRitmoHtml = [];
       const linesRitmoText = [];
       const recentWindow = Math.min(3, curDay);
@@ -1817,8 +1898,10 @@
         ? Math.round((pNow - recentStartVal) / recentWindow)
         : null;
       const avgOverall = pNow !== null ? Math.round(pNow / curDay) : null;
+      let compactRitmo = '';
 
       if (avgRecent !== null) {
+        compactRitmo = `Ritmo ~${fmt(avgRecent)}/dia`;
         const refAvg = ref && ref.rows.length >= curDay
           ? (() => {
               const rv = getVal(ref.rows, curDay - 1, null);
@@ -1842,7 +1925,7 @@
         }
       }
 
-      bodyEl.innerHTML = `
+      const cardsHtml = `
         <div class="bg-[var(--panel-2)] border border-[var(--line)] rounded-md p-3.5 space-y-1.5">
           <div class="label-xs text-[var(--ink-2)]">PESSOAS NOS GRUPOS (únicos)</div>
           <div class="space-y-1 text-[var(--ink-2)]">${linesPessoasHtml.join('')}</div>
@@ -1857,10 +1940,10 @@
         </div>
       `;
 
-      latestSummaryPlainText = [
-        headlineEl.textContent,
+      const plainText = [
+        headline,
         '',
-        sublineEl.textContent,
+        subline,
         '',
         'PESSOAS NOS GRUPOS (sem duplicados)',
         ...linesPessoasText,
@@ -1868,6 +1951,37 @@
         ...(linesDiffText.length ? [diffTitle, ...linesDiffText, ''] : []),
         ...(linesRitmoText.length ? ['RITMO', ...linesRitmoText] : [])
       ].join('\n');
+
+      return { headline, subline, primaryLabel, compactComparisons, compactRitmo, cardsHtml, plainText };
+    }
+
+    function renderDailySummary() {
+      const panel = document.getElementById('dailySummaryPanel');
+      const headlineEl = document.getElementById('summaryHeadline');
+      const sublineEl = document.getElementById('summarySubline');
+      const bodyEl = document.getElementById('dailySummaryBody');
+      if (!panel || !bodyEl) return;
+
+      const selected = getSelectedCompareCampaigns();
+      const summary = computeLaunchSummary(selected);
+      if (!summary) {
+        if (selected.length === 0) {
+          panel.classList.add('hidden');
+        } else {
+          panel.classList.remove('hidden');
+          headlineEl.textContent = `GRUPOS ${selected[0].launchCode}`;
+          sublineEl.textContent = 'Sem dias registrados a partir da data de início selecionada.';
+          bodyEl.innerHTML = '';
+        }
+        latestSummaryPlainText = '';
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      headlineEl.textContent = summary.headline;
+      sublineEl.textContent = summary.subline;
+      bodyEl.innerHTML = summary.cardsHtml;
+      latestSummaryPlainText = summary.plainText;
     }
 
     function renderCourseComparisonTableOnly() {
