@@ -1887,7 +1887,6 @@
       const topHeaderCells = seriesList.map((s, idx) => {
         const colStyle = getCompareColors()[idx % getCompareColors().length].headerBg;
         const startVal = getCampaignEffectiveStartDate(s.c);
-        const isCustom = Boolean(customStartDates[s.c.name]);
         return `
           <th colspan="5" class="px-3 py-2.5 text-center border-l border-[var(--line)]" style="${colStyle}">
             <div class="font-semibold text-xs">${s.c.displayName}</div>
@@ -1895,11 +1894,8 @@
             <div class="mt-2 flex items-center justify-center gap-1.5">
               <label class="text-[10px] opacity-75">Início:</label>
               <input type="date" value="${startVal}"
-                onchange='setCampaignStartDate(${JSON.stringify(s.c.name)}, this.value)'
+                onchange='if (this.value) setCampaignStartDate(${JSON.stringify(s.c.name)}, this.value)'
                 class="bg-[var(--panel-2)] border border-[var(--line-strong)] rounded px-1.5 py-0.5 text-[11px] text-[var(--ink)] font-mono focus:outline-none" />
-              ${isCustom
-                ? `<button onclick='setCampaignStartDate(${JSON.stringify(s.c.name)}, "")' title="Voltar para primeira data do banco" class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--panel-2)] hover:bg-[var(--line)] border border-[var(--line-strong)]">↺</button>`
-                : ''}
             </div>
           </th>
         `;
