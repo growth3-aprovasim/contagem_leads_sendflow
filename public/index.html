@@ -576,6 +576,21 @@
         </div>
       </div>
 
+      <!-- Resumo Diário Automático -->
+      <div id="dailySummaryPanel" class="panel rounded-lg p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
+          <div>
+            <h3 id="summaryHeadline" class="text-sm font-bold uppercase tracking-wide text-[var(--ink)]">RESUMO DIÁRIO</h3>
+            <p id="summarySubline" class="text-xs font-mono text-[var(--ink-3)] mt-0.5">Calculando comparativo...</p>
+          </div>
+          <button id="copySummaryBtn" onclick="copyDailySummary()"
+            class="btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 self-start sm:self-auto">
+            <span>Copiar resumo</span>
+          </button>
+        </div>
+        <div id="dailySummaryBody" class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs leading-relaxed"></div>
+      </div>
+
       <!-- Comparativo -->
       <div class="panel rounded-lg p-5 space-y-5">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
@@ -1547,6 +1562,7 @@
           if (selectedCourseKey) {
             renderCompareChart();
             renderCourseComparisonTableOnly();
+            renderDailySummary();
           }
         }
       }
@@ -1621,7 +1637,237 @@
 
       renderCompareChart();
       renderCourseComparisonTableOnly();
+      renderDailySummary();
       ensureDailyUniquesLoaded(selected);
+    }
+
+    let latestSummaryPlainText = '';
+
+    function copyDailySummary() {
+      if (!latestSummaryPlainText) return;
+      navigator.clipboard?.writeText(latestSummaryPlainText).then(() => {
+        const btn = document.getElementById('copySummaryBtn');
+        if (!btn) return;
+        const prev = btn.innerHTML;
+        btn.innerHTML = '<span>Copiado ✓</span>';
+        setTimeout(() => { btn.innerHTML = prev; }, 1800);
+      });
+    }
+
+    function renderDailySummary() {
+      const panel = document.getElementById('dailySummaryPanel');
+      const headlineEl = document.getElementById('summaryHeadline');
+      const sublineEl = document.getElementById('summarySubline');
+      const bodyEl = document.getElementById('dailySummaryBody');
+      if (!panel || !bodyEl) return;
+
+      const selected = getSelectedCompareCampaigns();
+      if (selected.length === 0) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+
+      const seriesList = selected.map((c) => ({ c, rows: buildDailySeriesWithCumulative(c) }));
+      const primary = seriesList[0];
+      const others = seriesList.slice(1);
+      const curDay = primary.rows.length;
+
+      if (curDay === 0) {
+        headlineEl.textContent = `GRUPOS ${primary.c.launchCode}`;
+        sublineEl.textContent = 'Sem dias registrados a partir da data de início selecionada.';
+        bodyEl.innerHTML = '';
+        latestSummaryPlainText = '';
+        return;
+      }
+
+      const phaseName = curDay <= 14
+        ? 'pré-quali'
+        : (curDay <= 28 ? 'captação' : (curDay <= 32 || curDay === 36 ? 'aulas no ar' : 'carrinho aberto'));
+
+      const timeBr = rawData?.updatedAtBr ? rawData.updatedAtBr.slice(11, 16).replace(':', 'h') : '--h--';
+      const todayParts = (rawData?.todayBr || '').split('-');
+      const dateBrNow = todayParts.length === 3 ? `${todayParts[2]}/${todayParts[1]}` : (primary.rows[curDay - 1]?.dateBr || '');
+
+      headlineEl.textContent = others.length > 0
+        ? `GRUPOS ${primary.c.launchCode} × LANÇAMENTOS ANTERIORES`
+        : `GRUPOS ${primary.c.launchCode}`;
+      sublineEl.textContent = `${curDay}º dia da ${phaseName} · ${dateBrNow} ${timeBr}`;
+
+      const getVal = (rows, idx, fallbackActive) => {
+        const r = rows[idx];
+        if (!r) return null;
+        if (r.unicos !== null && r.unicos !== undefined) return r.unicos;
+        return fallbackActive ?? null;
+      };
+
+      const pNow = getVal(primary.rows, curDay - 1, primary.c.activeLeads);
+      const pPrev = curDay >= 2 ? getVal(primary.rows, curDay - 2, null) : null;
+      const pDelta24 = (pNow !== null && pPrev !== null) ? (pNow - pPrev) : null;
+
+      // Bloco 1: PESSOAS NOS GRUPOS
+      const linesPessoasHtml = [];
+      const linesPessoasText = [];
+
+      const deltaStr = pDelta24 !== null
+        ? ` (${pDelta24 >= 0 ? '+' : ''}${fmt(pDelta24)} em 24h)`
+        : '';
+      linesPessoasHtml.push(
+        `<div>• <strong class="text-[var(--ink)]">${primary.c.launchCode}:</strong> <span class="font-mono font-bold text-[var(--amber)]">${pNow !== null ? fmt(pNow) : '...'}</span><span class="text-[var(--ink-3)]">${deltaStr}</span></div>`
+      );
+      linesPessoasText.push(`• ${primary.c.launchCode}: ${pNow !== null ? fmt(pNow) : '...'}${deltaStr}`);
+
+      for (const o of others) {
+        const sameIdx = Math.min(curDay - 1, o.rows.length - 1);
+        const oVal = sameIdx >= 0 ? getVal(o.rows, sameIdx, null) : null;
+        if (oVal === null) {
+          linesPessoasHtml.push(`<div>• <strong class="text-[var(--ink-2)]">${o.c.launchCode}:</strong> <span class="text-[var(--ink-3)]">carregando únicos…</span></div>`);
+          continue;
+        }
+        const diff = pNow - oVal;
+        const pct = oVal > 0 ? Math.round((Math.abs(diff) / oVal) * 100) : 0;
+        const statusWord = diff < 0 ? 'abaixo' : (diff > 0 ? 'acima' : 'empatado');
+        const badgeCls = diff < 0 ? 'text-[var(--live)]' : 'text-[var(--s3)]';
+        const dayNote = sameIdx < curDay - 1 ? ` (Dia ${sameIdx + 1})` : '';
+        linesPessoasHtml.push(
+          `<div>• <strong class="text-[var(--ink-2)]">${o.c.launchCode}:</strong> <span class="font-mono font-semibold">${fmt(oVal)}</span>${dayNote} 👉 <span class="${badgeCls} font-semibold">${pct}% ${statusWord}</span></div>`
+        );
+        linesPessoasText.push(`• ${o.c.launchCode}: ${fmt(oVal)}${dayNote} 👉 estamos ${pct}% ${statusWord}`);
+      }
+
+      // Bloco 2: DE ONDE VEM A DIFERENÇA (comparando com o 1º lançamento anterior que já tenha únicos carregados)
+      const ref = others.find((o) => o.rows[0]?.unicos !== null && o.rows[0]?.unicos !== undefined) || others[0] || null;
+      const linesDiffHtml = [];
+      const linesDiffText = [];
+      let diffTitle = 'DE ONDE VEM A DIFERENÇA';
+
+      if (ref && pNow !== null && ref.rows.length > 0) {
+        const refIdx = Math.min(curDay - 1, ref.rows.length - 1);
+        const refVal = getVal(ref.rows, refIdx, null);
+
+        if (refVal !== null) {
+          const totalDiff = pNow - refVal;
+          const signDiff = totalDiff >= 0 ? `+${fmt(totalDiff)}` : `−${fmt(Math.abs(totalDiff))}`;
+          diffTitle = `DE ONDE VEM A DIFERENÇA PARA O ${ref.c.launchCode} (${signDiff})`;
+
+          const dailyGain = (rows, idx) => {
+            const cur = getVal(rows, idx, null);
+            const prev = idx > 0 ? getVal(rows, idx - 1, null) : 0;
+            if (cur === null || prev === null) return null;
+            return cur - prev;
+          };
+
+          // Dia 1
+          const g1P = dailyGain(primary.rows, 0);
+          const g1R = dailyGain(ref.rows, 0);
+          if (g1P !== null && g1R !== null) {
+            const d1 = g1P - g1R;
+            const txt = `1º dia (${primary.rows[0].dateBr}): ${fmt(g1P)} × ${fmt(g1R)} (${d1 >= 0 ? '+' : '−'}${fmt(Math.abs(d1))})`;
+            linesDiffHtml.push(`<div>• ${txt}</div>`);
+            linesDiffText.push(`• ${txt}`);
+          }
+
+          // Bloco Dia 2..4
+          if (curDay >= 4 && ref.rows.length >= 4) {
+            const pEnd4 = getVal(primary.rows, 3, null);
+            const pStart1 = getVal(primary.rows, 0, null);
+            const rEnd4 = getVal(ref.rows, 3, null);
+            const rStart1 = getVal(ref.rows, 0, null);
+            if (pEnd4 !== null && pStart1 !== null && rEnd4 !== null && rStart1 !== null) {
+              const bP = pEnd4 - pStart1;
+              const bR = rEnd4 - rStart1;
+              const txt = `Do 2º ao 4º dia: +${fmt(bP)} × +${fmt(bR)}`;
+              linesDiffHtml.push(`<div>• ${txt}</div>`);
+              linesDiffText.push(`• ${txt}`);
+            }
+          }
+
+          // Dia de maior desvio (entre Dia 2 e curDay)
+          let maxGap = 0;
+          let maxDayInfo = null;
+          const limitIdx = Math.min(curDay, ref.rows.length);
+          for (let i = 1; i < limitIdx; i++) {
+            const gp = dailyGain(primary.rows, i);
+            const gr = dailyGain(ref.rows, i);
+            if (gp === null || gr === null) continue;
+            const gap = gp - gr;
+            if (Math.abs(gap) > Math.abs(maxGap)) {
+              maxGap = gap;
+              maxDayInfo = { dayNum: i + 1, dateBr: primary.rows[i].dateBr, gp, gr, gap };
+            }
+          }
+          if (maxDayInfo) {
+            const txt = `Maior desvio no ${maxDayInfo.dayNum}º dia (${maxDayInfo.dateBr}): ${maxDayInfo.gp >= 0 ? '+' : ''}${fmt(maxDayInfo.gp)} × ${maxDayInfo.gr >= 0 ? '+' : ''}${fmt(maxDayInfo.gr)} (${maxDayInfo.gap >= 0 ? '+' : '−'}${fmt(Math.abs(maxDayInfo.gap))})`;
+            linesDiffHtml.push(`<div>• ${txt}</div>`);
+            linesDiffText.push(`• ${txt}`);
+          }
+        } else {
+          linesDiffHtml.push('<div class="text-[var(--ink-3)]">Aguardando cálculo de únicos…</div>');
+        }
+      } else {
+        linesDiffHtml.push('<div class="text-[var(--ink-3)]">Selecione mais uma campanha para comparar o desvio dia a dia.</div>');
+      }
+
+      // Bloco 3: RITMO
+      const linesRitmoHtml = [];
+      const linesRitmoText = [];
+      const recentWindow = Math.min(3, curDay);
+      const recentStartVal = curDay > recentWindow ? getVal(primary.rows, curDay - 1 - recentWindow, null) : 0;
+      const avgRecent = (pNow !== null && recentStartVal !== null)
+        ? Math.round((pNow - recentStartVal) / recentWindow)
+        : null;
+      const avgOverall = pNow !== null ? Math.round(pNow / curDay) : null;
+
+      if (avgRecent !== null) {
+        const refAvg = ref && ref.rows.length >= curDay
+          ? (() => {
+              const rv = getVal(ref.rows, curDay - 1, null);
+              return rv !== null ? Math.round(rv / curDay) : null;
+            })()
+          : null;
+        const ritmoLine = refAvg !== null
+          ? `~${fmt(avgRecent)} pessoas/dia nos últimos ${recentWindow}d (média ${fmt(avgOverall)}/dia × ~${fmt(refAvg)}/dia no ${ref.c.launchCode})`
+          : `~${fmt(avgRecent)} pessoas/dia nos últimos ${recentWindow}d (média geral: ~${fmt(avgOverall)}/dia)`;
+        linesRitmoHtml.push(`<div>• ${ritmoLine}</div>`);
+        linesRitmoText.push(`• ${ritmoLine}`);
+      }
+
+      if (ref && ref.rows.length >= 16) {
+        const preEnd = getVal(ref.rows, 13, null);
+        const cap1 = getVal(ref.rows, 14, null);
+        if (preEnd !== null && cap1 !== null && cap1 > preEnd) {
+          const txt = `Na captação do ${ref.c.launchCode}, o grupo saltou de ${fmt(preEnd)} para ${fmt(cap1)} logo no 1º dia de captação (Dia 15).`;
+          linesRitmoHtml.push(`<div class="text-[var(--ink-3)]">• ${txt}</div>`);
+          linesRitmoText.push(`• ${txt}`);
+        }
+      }
+
+      bodyEl.innerHTML = `
+        <div class="bg-[var(--panel-2)] border border-[var(--line)] rounded-md p-3.5 space-y-1.5">
+          <div class="label-xs text-[var(--ink-2)]">PESSOAS NOS GRUPOS (únicos)</div>
+          <div class="space-y-1 text-[var(--ink-2)]">${linesPessoasHtml.join('')}</div>
+        </div>
+        <div class="bg-[var(--panel-2)] border border-[var(--line)] rounded-md p-3.5 space-y-1.5">
+          <div class="label-xs text-[var(--ink-2)]">${diffTitle}</div>
+          <div class="space-y-1 text-[var(--ink-2)]">${linesDiffHtml.join('')}</div>
+        </div>
+        <div class="bg-[var(--panel-2)] border border-[var(--line)] rounded-md p-3.5 space-y-1.5">
+          <div class="label-xs text-[var(--ink-2)]">RITMO</div>
+          <div class="space-y-1 text-[var(--ink-2)]">${linesRitmoHtml.join('')}</div>
+        </div>
+      `;
+
+      latestSummaryPlainText = [
+        headlineEl.textContent,
+        '',
+        sublineEl.textContent,
+        '',
+        'PESSOAS NOS GRUPOS (sem duplicados)',
+        ...linesPessoasText,
+        '',
+        ...(linesDiffText.length ? [diffTitle, ...linesDiffText, ''] : []),
+        ...(linesRitmoText.length ? ['RITMO', ...linesRitmoText] : [])
+      ].join('\n');
     }
 
     function renderCourseComparisonTableOnly() {
